@@ -1,18 +1,22 @@
-// « Donner votre avis » (espace ONG) : un formulaire court, envoyé à l'équipe AKAI par notre API (e-mail, rien n'est stocké).
-// Aucun champ obligatoire. Modale accessible : Échap ferme, focus piégé, focus rendu au bouton.
+// « Donner votre avis » : un formulaire court, envoyé à l'équipe AKAI par notre API (e-mail, rien n'est stocké).
+// Trois publics (ONG, agriculteur, visiteur de l'accueil) : les questions changent, les champs envoyés restent ceux
+// que l'API connaît (le profil passe par « Type d'organisation »). Aucun champ obligatoire. Modale accessible : Échap ferme, focus piégé, focus rendu au bouton.
 import { MessageSquare, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { api, ApiError } from '../../api'
-import { PARCOURS_ONG } from '../cadre'
+import { PARCOURS_AGRICULTEUR, PARCOURS_ONG } from '../cadre'
 import { suivre } from '../../lib/mesure'
 
 const TYPES = ['ONG nationale', 'ONG internationale', "Agence de l'ONU", "Service de l'État", 'Organisation de producteurs', 'Autre']
+const VISITEURS = ['Producteur ou productrice', ...TYPES.slice(0, 5), 'Chercheur ou étudiant', 'Autre']
 const USAGE = ['Oui', 'Peut-être', 'Non']
+export type PublicAvis = 'ong' | 'agri' | 'visiteur'
 const ETIQUETTE = 'block text-xs font-medium text-white/80'
 type Etat = 'saisie' | 'envoi' | 'envoye' | 'echec' | 'trop'
 
-export function AvisOng({ annee, etape }: { annee: number | null; etape: string }) {
+export function AvisOng({ annee = null, etape = '', public: pour = 'ong' }: { annee?: number | null; etape?: string; public?: PublicAvis }) {
+  const parcours = pour === 'agri' ? PARCOURS_AGRICULTEUR : pour === 'ong' ? PARCOURS_ONG : null
   const [ouvert, setOuvert] = useState(false)
   const [etat, setEtat] = useState<Etat>('saisie')
   const bouton = useRef<HTMLButtonElement>(null)
@@ -60,7 +64,7 @@ export function AvisOng({ annee, etape }: { annee: number | null; etape: string 
     try {
       await api.envoyerAvis({ ...champs, annee: annee ?? '', etape })
       setEtat('envoye')
-      suivre('avis_envoye', { type_organisation: champs["Type d'organisation"] || 'non précisé', etape: etape ?? 'aucune' })
+      suivre('avis_envoye', { public: pour, type_organisation: champs["Type d'organisation"] || 'non précisé', etape: etape ?? 'aucune' })
     } catch (err) {
       setEtat(err instanceof ApiError && err.status === 429 ? 'trop' : 'echec')
       suivre('avis_erreur', { code: err instanceof ApiError ? err.status : 0 })
@@ -70,10 +74,12 @@ export function AvisOng({ annee, etape }: { annee: number | null; etape: string 
   return (
     <>
       <button ref={bouton} type="button" onClick={() => { setEtat('saisie'); setOuvert(true) }} aria-haspopup="dialog" title="Donner votre avis"
-        className="avis-appel verre-scene flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium text-white/90 transition hover:text-white">
+        className={`avis-appel verre-scene flex min-h-11 items-center justify-center gap-2 rounded-full ${pour === 'visiteur' ? 'px-4' : 'max-sm:w-11 max-sm:px-0 sm:px-4'} text-sm font-medium text-white/90 transition hover:text-white`}>
         <MessageSquare className="size-4 text-soleil-500" aria-hidden />
-        <span className="hidden sm:inline">Donner votre avis</span>
-        <span className="sr-only sm:hidden">Donner votre avis</span>
+        {pour === 'visiteur' ? <span>Donner votre avis</span> : <>
+          <span className="hidden sm:inline">Donner votre avis</span>
+          <span className="sr-only sm:hidden">Donner votre avis</span>
+        </>}
       </button>
 
       {/* Rendue dans <body> : le conteneur du bouton est décalé (translate), ce qui piégeait la position « fixed » */}
@@ -94,29 +100,35 @@ export function AvisOng({ annee, etape }: { annee: number | null; etape: string 
               <form onSubmit={envoyer} className="mt-4 space-y-3.5">
                 {/* Piège à robots : invisible et hors du clavier */}
                 <input type="text" name="_honey" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
-                <label className={ETIQUETTE}>Nom de l'organisation
-                  <input name="Nom de l'organisation" type="text" className="champ-scene mt-1 w-full" />
-                </label>
-                <label className={ETIQUETTE}>Type d'organisation
-                  <select name="Type d'organisation" defaultValue="" className="champ-scene mt-1 w-full">
-                    <option value="">—</option>
-                    {TYPES.map((t) => <option key={t}>{t}</option>)}
-                  </select>
-                </label>
-                <label className={ETIQUETTE}>Régions où vous intervenez
+                {pour === 'ong' && (
+                  <label className={ETIQUETTE}>Nom de l'organisation
+                    <input name="Nom de l'organisation" type="text" className="champ-scene mt-1 w-full" />
+                  </label>
+                )}
+                {pour === 'agri' ? <input type="hidden" name="Type d'organisation" value="Producteur (espace agriculteur)" /> : (
+                  <label className={ETIQUETTE}>{pour === 'ong' ? "Type d'organisation" : 'Vous êtes'}
+                    <select name="Type d'organisation" defaultValue="" className="champ-scene mt-1 w-full">
+                      <option value="">—</option>
+                      {(pour === 'ong' ? TYPES : VISITEURS).map((t) => <option key={t}>{t}</option>)}
+                    </select>
+                  </label>
+                )}
+                <label className={ETIQUETTE}>{pour === 'ong' ? 'Régions où vous intervenez' : 'Votre région ou département'}
                   <input name="Régions où vous intervenez" type="text" className="champ-scene mt-1 w-full" />
                 </label>
-                <label className={ETIQUETTE}>L'étape la plus utile pour vous
-                  <select name="L'étape la plus utile pour vous" defaultValue="" className="champ-scene mt-1 w-full">
-                    <option value="">—</option>
-                    {PARCOURS_ONG.map((p) => <option key={p.id}>{p.question}</option>)}
-                  </select>
-                </label>
+                {parcours && (
+                  <label className={ETIQUETTE}>{pour === 'agri' ? 'La question la plus utile pour vous' : "L'étape la plus utile pour vous"}
+                    <select name="L'étape la plus utile pour vous" defaultValue="" className="champ-scene mt-1 w-full">
+                      <option value="">—</option>
+                      {parcours.map((p) => <option key={p.id}>{p.question}</option>)}
+                    </select>
+                  </label>
+                )}
                 <label className={ETIQUETTE}>Qu'avez-vous cherché sans le trouver ?
                   <textarea name="Qu'avez-vous cherché sans le trouver ?" rows={3} className="champ-scene mt-1 w-full" />
                 </label>
                 <fieldset>
-                  <legend className={ETIQUETTE}>L'utiliseriez-vous pour votre prochaine campagne ?</legend>
+                  <legend className={ETIQUETTE}>{pour === 'ong' ? "L'utiliseriez-vous pour votre prochaine campagne ?" : "L'utiliseriez-vous pour la prochaine saison ?"}</legend>
                   <div className="mt-1 flex flex-wrap gap-x-4">
                     {USAGE.map((u) => (
                       <label key={u} className="flex min-h-11 items-center gap-2 text-sm text-white/90">

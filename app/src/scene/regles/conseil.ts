@@ -7,8 +7,8 @@ import { culture as cult } from '../voix/lecture'
 
 export const NON_DISPONIBLE_TXT = 'non disponible'
 
-/** Le cycle se dit au masculin : « cycle court », pas « cycle courte ». */
-export const CYCLE_DIT: Record<string, string> = { courte: 'court', moyenne: 'moyen', longue: 'long' }
+/** Le cycle se dit en mots simples : « variété rapide », « variété moyenne », « variété lente ». */
+export const CYCLE_DIT: Record<string, string> = { courte: 'rapide', moyenne: 'moyenne', longue: 'lente' }
 export const cycleDit = (option: string | null | undefined) => (option ? CYCLE_DIT[option] ?? option : '')
 
 /** Sacs de 50 kg, arrondis au demi-sac supérieur. */
