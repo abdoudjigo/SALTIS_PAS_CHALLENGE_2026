@@ -3,8 +3,8 @@
 L'API expose les marts de `SALTIS.MARTS` (Snowflake) pour le front et la BI. Toutes ses réponses sont précalculées et servies depuis un **cache complet** : en mémoire par défaut, ou dans Redis (optionnel).
 
 - Documentation interactive : `http://localhost:8080/docs` (Swagger), `http://localhost:8080/redoc`.
-- Contrat des colonnes : [`docs/contrat-donnees.md`](../docs/contrat-donnees.md).
-- **Guide pratique** (lancer, arrêter, routes expliquées) : [`docs/guide-api.md`](../docs/guide-api.md).
+- Contrat des colonnes : [`docs/technique/contrat-donnees.md`](../docs/technique/contrat-donnees.md).
+- **Guide pratique** (lancer, arrêter, routes expliquées) : [`docs/technique/guide-api.md`](../docs/technique/guide-api.md).
 
 ## Démarrage
 
@@ -24,10 +24,17 @@ Les identifiants Snowflake sont ceux du `.env`, les mêmes que pour dbt. Variabl
 | `SNOWFLAKE_SCHEMA_MARTS` | `MARTS` | Schéma des marts lus |
 | `PRECHARGEMENT_AU_DEMARRAGE` | `true` | Précharge au démarrage si le cache est vide |
 | `CORS_ORIGINES` | `["*"]` | Origines autorisées (liste JSON) |
+| `LLM_API_KEY` | vide | Clé secrète du service compatible OpenAI pour rédiger les explications des PDF (Groq, offre gratuite : console.groq.com) ; vide = textes de secours sans IA |
+| `LLM_BASE_URL` | `https://api.groq.com/openai/v1` | URL de base du fournisseur (Groq par défaut ; remplaçable par tout service compatible OpenAI) |
+| `LLM_MODEL` | `openai/gpt-oss-120b` | Modèle « production » de Groq (pas de modèle « preview » en production : il peut disparaître sans préavis) |
 
 ## Les routes expliquées
 
-Toutes les routes commencent par `/api/v1`. Chaque réponse a la même forme : `donnees` (le résultat) et `meta` (version, source, filtres, nombre d'éléments, `avertissements`).
+Toutes les routes commencent par `/api/v1`. Les routes de données répondent sous la forme `donnees` (le résultat) et `meta` (version, source, filtres, nombre d'éléments, `avertissements`). Les routes d'action ont leur propre format de réponse.
+
+### Explications des exports PDF
+
+`POST /api/v1/export/explications` rédige une courte explication par section pour le dossier national ou la fiche département. La clé reste côté API. Sans clé ou si le fournisseur échoue, l'export du navigateur continue avec des repères de lecture locaux et l'indique à l'utilisateur. Les éléments du dossier transmis pour cette rédaction sont envoyés au fournisseur LLM configuré ; ne configurez ce service qu'avec un fournisseur autorisé pour ces données.
 
 ### Le code GADM d'un département
 
@@ -54,6 +61,8 @@ Ces routes ne contiennent aucune donnée agricole. Elles disent quelles valeurs 
 | `/referentiels/zones` | Les 6 zones agroécologiques |
 | `/referentiels/cultures` | Les 12 cultures, avec leur nom exact (`MIL (SOUNA)`, `MAÏS`…) |
 | `/referentiels/periodes` | Les années disponibles (campagnes 1981-2025, suivi décadaire) |
+| `/referentiels/intrants` | Les produits (NPK 15-15-15, 15-10-10, 6-20-10, urée, DAP, fumier, semences) : `colonne_besoin` à lire dans `/besoins` et `/agrodistrib`, `colonne_libelle`, `dans_totaux` (faux pour le fumier) |
+| `/referentiels/phases-cadre-harmonise` | Les 5 phases du Cadre harmonisé, leur libellé et leur couleur officielle |
 
 Zone et région sont deux découpages **parallèles** : une région peut s'étendre sur deux zones (Louga, Matam, Tambacounda).
 
@@ -143,12 +152,15 @@ Le calcul est simple : **superficie cultivée × dose par hectare**. La dose vie
 
 | Route | On donne | On obtient |
 |---|---|---|
-| `/besoins/departements/{code}?culture=` | un département (culture facultative) | une ligne par culture : superficie, besoins en tonnes (N, P2O5, K2O, NPK, urée, DAP, fumier, semences), irrigation |
+| `/besoins/departements/{code}?culture=` | un département (culture facultative) | une ligne par culture : superficie, besoins en tonnes (N, P2O5, K2O, NPK 15-15-15, 15-10-10 et 6-20-10, urée, DAP, semences), libellé par produit, source et statut de la dose retenue, irrigation |
 | `/besoins/totaux?niveau=NATIONAL&culture=` | un niveau : `NATIONAL`, `REGION` ou `ZONE` | les mêmes besoins, additionnés |
+| `/prix-intrants?campagne=` | une campagne (facultative) | prix de cession, subvention et coût réel par sac de 50 kg, statut et source ; prix `null` = « à saisir » (`A_SAISIR`) |
 
 Ce qu'il faut savoir pour lire les chiffres :
-- **NULL n'est pas 0**. Quand la dose n'est pas connue, le besoin vaut `null` et le libellé indique « dose à saisir ». Un besoin à 0 signifie au contraire un vrai besoin nul (produit absent de la formule).
-- **Semences du riz en Casamance** : la dose disponible correspond au riz irrigué repiqué, pas au riz pluvial. Le besoin retenu (`besoin_semences_retenu_t`) est donc exclu et la ligne affiche « non applicable (riz pluvial) ».
+- **NULL n'est pas 0**. Quand la dose n'est pas connue, le besoin vaut `null` et le libellé indique « dose à saisir ». Un besoin à 0 signifie au contraire un vrai besoin nul : produit absent de la formule retenue, `libelle_<produit>` = « pas dans la formule ».
+- **Dose retenue** : recherche propre à la zone, sinon catalogue PIA national ; `source_reference_*` et `statut_validation_*` disent laquelle.
+- **Fumier** : non chiffré (`besoin_fumier_t` toujours `null`, `libelle_fumier` « fumure organique conseillée si possible ») ; hors totaux, budget et répartition.
+- **Semences du riz pluvial (Casamance)** : la dose PIA de 60 kg/ha s'applique désormais ; `besoin_semences_applicable` est vrai partout.
 - **Irrigation** : un volume n'est donné que si la culture est en « irrigation requise ».
 - **Ancienneté** : `reference_anterieure_2015` signale une superficie de référence ancienne.
 - **Guédiawaye et Pikine** : une seule ligne, « pas de superficie agricole de référence ».
@@ -172,7 +184,7 @@ Les critères d'une ligne de `/territoires` :
 - **le sol du département** : pH, texture, réserve en eau, carbone ;
 - **la vulnérabilité** du département (voir plus bas).
 
-`besoin_semences_applicable` vaut `false` pour le riz pluvial de Casamance : le besoin en semences de ces lignes n'entre pas dans les totaux.
+Les colonnes de besoin sont les mêmes que dans `/besoins` (dont les deux nouveaux NPK et les libellés par produit) ; le fumier n'est pas chiffré et reste hors totaux. `besoin_semences_applicable` est vrai partout (dose PIA du riz pluvial) ; une ligne à `false` serait exclue des totaux de semences.
 
 `/agregats` sert quand le décideur veut répartir par région ou par zone plutôt que par département : le besoin d'une région est la **somme de ses départements**.
 
@@ -191,7 +203,7 @@ Le score est **relatif** : il compare les départements entre eux, ce n'est pas 
 
 ### E · Opportunités : où semer court ou long, où produire toute l'année, où investir ?
 
-Une carte, trois couleurs (`MART_CARTE_OPPORTUNITES`) : **jaune** saison des pluies courte (semences à cycle court), **vert** saison longue (cycle long possible), **bleu** eau mobilisable et peu exploitée en saison sèche (contre-saison, aménagement, forage). Méthode, seuils et limites : [`docs/carte-opportunites.md`](../docs/carte-opportunites.md).
+Une carte, trois couleurs (`MART_CARTE_OPPORTUNITES`) : **jaune** saison des pluies courte (semences à cycle court), **vert** saison longue (cycle long possible), **bleu** eau mobilisable et peu exploitée en saison sèche (contre-saison, aménagement, forage). Méthode, seuils et limites : [`docs/technique/carte-opportunites.md`](../docs/technique/carte-opportunites.md).
 
 | Route | On obtient |
 |---|---|
@@ -203,7 +215,18 @@ Une carte, trois couleurs (`MART_CARTE_OPPORTUNITES`) : **jaune** saison des plu
 Le jaune et le vert reprennent les probabilités de `/choix-cultures` (un cycle « passe » s'il est couvert au moins 4 années sur 5). La couche bleue n'existe qu'une fois les sources eau chargées : avant, `categorie_eau` vaut `non évaluée` et `meta.avertissements` le dit. Le mart est **facultatif** : tant que dbt ne l'a pas construit, ces routes répondent `404` (`opportunites_indisponible`) et le reste de l'API est servi normalement. `conseil_agriculteur` et `conseil_investisseur` sont prêts à afficher ou à lire par l'assistant vocal.
 
 
-### IA · Prévisions : les 4 modèles d'IA
+### F · Cadre harmonisé : où l'insécurité alimentaire est-elle forte ?
+
+Phase d'insécurité alimentaire du dernier cycle du Cadre harmonisé (CILSS, données via HDX, licence CC BY), par département (`MART_CADRE_HARMONISE_DEPARTEMENT`). Hors score de vulnérabilité.
+
+| Route | On obtient |
+|---|---|
+| `/cadre-harmonise` | les 45 départements : phases courante, projetée et retenue, populations (phases 3 à 5), libellés de période |
+| `/cadre-harmonise/{code}` | le détail d'un département |
+
+La période retenue est celle que le Cadre harmonisé marque à utiliser (sinon la projection). `periode_terminee` et `mention_periode` sont **recalculées à chaque requête** depuis `date_fin_periode_retenue`. Pikine inclut Keur Massar (`fusion_keur_massar`, `note_fusion`). Les populations s'additionnent entre départements, les phases jamais. Couleurs : `/referentiels/phases-cadre-harmonise`. Mart **facultatif** : `404` `cadre_harmonise_indisponible` tant que dbt ne l'a pas construit (de même `prix_indisponible` pour `/prix-intrants`).
+
+### IA · Prévisions : les 3 modèles d'IA
 
 Les résultats des modèles de `ml/` (voir [`ml/MODELES.md`](../ml/MODELES.md)) sont lus dans **`SALTIS.ML`**. **Tant que `SALTIS.ML` n'est pas chargé, l'API les lit directement dans `ml/sorties/*.csv`** (`source_locale.py`) : `python -m api` suffit pour tout servir. S'il n'y a ni table ni fichier, ces routes répondent `404` (`prevision_indisponible`) et les marts restent servis.
 
@@ -211,7 +234,6 @@ Les résultats des modèles de `ml/` (voir [`ml/MODELES.md`](../ml/MODELES.md)) 
 |---|---|---|
 | `/previsions/saison/{annee}` | 1 → « La saison qui vient » | les 45 départements : probabilités sèche / normale / humide, pluie prévue et sa fourchette |
 | `/previsions/saison/departements/{code}` | 1 | les prévisions d'un département, année par année (1981-2025) |
-| `/previsions/annees-semblables/{code}/{annee}?moment=` | 2 → « Comment finira la saison » | les 3 années passées les plus semblables et comment leur saison a fini, à chaque moment (`FIN_MAI` … `FIN_AOUT`) |
 | `/previsions/rendement/{code}/{annee}?culture=` | 3 → « Quelle culture » | la fourchette de rendement par culture, aux 4 moments |
 | `/previsions/alerte-recolte/{annee}?moment=FIN_JUILLET&culture=` | 3 → « Alerte récolte » | tous les départements, du risque de chute de récolte le plus fort au plus faible |
 | `/previsions/semis/departements/{code}?annee=&culture=` | 4 → « Quand semer » | pour chaque décade de semis : les deux risques, le risque total, la décade conseillée. Sans `annee` : année type |
@@ -220,7 +242,6 @@ Les résultats des modèles de `ml/` (voir [`ml/MODELES.md`](../ml/MODELES.md)) 
 
 Ce qu'il faut afficher honnêtement (rappelé dans `meta.avertissements`) :
 - **modèle 1** : le gain est modeste, donc on affiche toujours les 3 probabilités et la fourchette, jamais une classe seule ;
-- **modèle 2** : fiable à partir de `FIN_JUILLET` ; à `FIN_MAI`, ses probabilités sont vides et on affiche celles du modèle 1 ;
 - **modèle 3** : une prévision de l'année seulement là où `alerte_fiable` ou `rendement_fiable` est vrai ; ailleurs, c'est la récolte et le risque **habituels** du département. Les lignes `PROJECTION_NON_EVALUEE` (2022-2025) sont invérifiables ;
 - **modèle 4** : les seuils (pluie de semis, décade sèche) sont à valider avec les agronomes.
 
@@ -235,6 +256,11 @@ Pour les mettre dans Snowflake (facultatif pour tester) :
 |---|---|---|
 | `POST /voix/texte` | `{texte, code_departement?, annee?}` (français transcrit par le navigateur, ou wolof écrit) | la réponse en français et en wolof, et la vue de la carte |
 | `POST /voix/question?code_departement=&annee=` | l'audio brut en wolof (30 s au plus) | la transcription, la réponse, et la réponse parlée en wolof |
+| `POST /voix/parler` | `{texte}` : le texte wolof de la fiche affichée, **700 caractères au plus** | la voix wolof (wav, base64) |
+
+`/voix/texte` et `/voix/question` sont **ouvertes par défaut** : l'assistant de la scène (bulle en bas à droite, `docs/technique/assistant.md`) s'en sert. `VOIX_QUESTIONS=false` les coupe (réponse `404 fonction_inactive`). Débit limité par adresse (`LIMITE_VOIX_TEXTE_PAR_MINUTE`, `LIMITE_VOIX_SYNTHESE_PAR_MINUTE`).
+
+`/voix/parler` produit **une voix à la fois** (synthèse locale ou Space), avec au plus 6 demandes en attente (`503 voix_occupee` au-delà), 20 voix nouvelles par minute et par adresse, et un délai de 120 s vers le Space. Les voix produites sont gardées sur disque (`VOIX_CACHE_MAX_FICHIERS`, 400 par défaut) ; au-delà, les moins récemment utilisées sont supprimées.
 
 La compréhension et les phrases types sont dans `voix/` (`comprendre.py`, `repondre.py`, `nombres.py`) ; les chiffres viennent du cache, jamais d'un texte inventé. Le wolof parlé passe par le Space Hugging Face `VOIX_SPACE`. Mise en ligne et limites : [`voix/README.md`](../voix/README.md).
 
@@ -243,7 +269,7 @@ La compréhension et les phrases types sont dans `voix/` (`comprendre.py`, `repo
 | Route | Rôle | Jeton |
 |---|---|---|
 | `GET /systeme/sante` | L'API est-elle prête ? `ok`, ou `503` si le cache n'est pas encore chargé | non |
-| `GET /systeme/cache` | Version des données servie, date du chargement, nombre de lignes par mart, colonnes ignorées, versions conservées | non |
+| `GET /systeme/cache` | Version des données servie, date du chargement, nombre de lignes par mart, colonnes ignorées, versions conservées | oui |
 | `POST /systeme/cache/rafraichir` | Relit les marts dans Snowflake (après un `dbt build`) et bascule sur la nouvelle version quand elle est prête | oui |
 | `POST /systeme/cache/retour-arriere` | Revient à la version précédente des données, instantanément | oui |
 
@@ -257,7 +283,7 @@ curl -X POST -H "X-Admin-Token: $API_ADMIN_TOKEN" http://localhost:8080/api/v1/s
 
 ### Colonnes ajoutées le 11/11/2026
 
-Les colonnes `latitude`, `longitude`, `zone_secondaire`, `methode_niveau`, `nb_annees_calc` et `*_source` n'existent dans Snowflake qu'après un `dbt build` des commits d'Aby (référentiels d'Ibrahima, couverture en eau des cycles). Tant que `SALTIS.MARTS` n'est pas reconstruit, l'API fonctionne quand même : ces colonnes valent `null`, et l'avertissement du choix des cultures rappelle que la part « eau » des cycles court et long est encore celle du cycle moyen. Après la reconstruction, il suffit de redémarrer l'API (ou d'appeler `rafraichir`).
+Les colonnes `latitude`, `longitude`, `zone_secondaire`, `methode_niveau`, `nb_annees_calc` et `*_source` n'existent dans Snowflake qu'après un `dbt build` des commits d'Aby (référentiels d'Ibrahima, couverture en eau des cycles). Tant que `SALTIS.MARTS` n'est pas reconstruit, l'API fonctionne quand même : ces colonnes valent `null`, et l'avertissement du choix des cultures rappelle que la part « eau » des cycles court et long est encore celle du cycle moyen. Après la reconstruction, appeler `rafraichir` (avec Redis, un simple redémarrage garde l'ancienne version ; sans Redis, redémarrer suffit).
 
 ## Fonctionnement du cache
 

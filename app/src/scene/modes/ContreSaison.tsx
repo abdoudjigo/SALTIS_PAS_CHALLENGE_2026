@@ -1,55 +1,56 @@
 // Agriculteur — « Puis-je cultiver en saison sèche ? » : l'eau disponible en saison sèche près de ses terres
-// (carte des opportunités, docs/carte-opportunites.md) et ce qu'elle permet : les cultures irriguées du
+// (carte des opportunités, docs/technique/carte-opportunites.md) et ce qu'elle permet : les cultures irriguées du
 // département, l'eau qu'il leur faut en heures de pompage. Repérage indicatif, pas une étude de faisabilité.
 // La carte montre tout le pays : bleu (eau mobilisable), sinon jaune ou vert selon la saison des pluies.
+//
+// Pastilles de l'agriculteur : directement `categorie_eau` de /opportunites (absente : « non évaluée ») :
+// - eau de surface peu exploitée ou nappe accessible → ok ;
+// - eau de surface déjà exploitée → attention ;
+// - pas d'eau mobilisable identifiée → non ;
+// - non évaluée → info.
+// Les autres lignes (cultures possibles, conseils de vérification) sont des faits ou des conseils : info.
 import { Fragment, useMemo } from 'react'
 import { useBesoins, useChoixCultures, useOpportunite, useOpportunites } from '../../hooks/donnees'
+import { useActuelles } from '../../hooks/previsions'
 import { libelle, nombre, pct } from '../../lib/format'
-import type { CarteOpportunite, CategorieEau } from '../../types/marts'
+import type { CategorieEau } from '../../types/marts'
 import { cadrer, usePublier, type PropsMode, type Sortie } from '../cadre'
-import { NIVEAUX, NON_DISPONIBLE, SOLEIL_500, VERT_500 } from '../couleurs'
-import { culture as cult } from '../lecture'
-import { FIN_WO } from '../wolof'
-import { heuresPompage, laCulture } from '../conseil'
-import { AFaire, Categories, Cle, Cles, Detail, Groupe, Lien, Ligne, Lignes, LigneFiabilite, Methode, Reponse, Squelette, type Action } from '../ui'
+import { COULEURS_OPPORTUNITE, LEGENDE_OPPORTUNITES, NON_DISPONIBLE } from '../carte/couleurs'
+import { culture as cult } from '../voix/lecture'
+import { FIN_WO } from '../voix/wolof'
+import { heuresPompage, laCulture, NON_DISPONIBLE_TXT } from '../regles/conseil'
+import { aLire, CHOISIR, type LigneCheck } from '../interface/fiche'
+import { FicheReponse } from '../interface/FicheReponse'
+import { AFaire, Categories, Cle, Cles, Groupe, Lien, Ligne, Lignes, LigneFiabilite, Methode, Squelette, type Action } from '../interface/ui'
 
-const COULEURS: Record<NonNullable<CarteOpportunite['couleur_carte']>, string> = {
-  bleu: NIVEAUX['irrigation requise'].couleur,
-  jaune: SOLEIL_500,
-  vert: VERT_500,
-}
-const LEGENDE = [
-  { couleur: COULEURS.bleu, libelle: 'Eau pour la contre-saison' },
-  { couleur: COULEURS.jaune, libelle: 'Saison des pluies courte' },
-  { couleur: COULEURS.vert, libelle: 'Saison des pluies longue' },
-  { couleur: NON_DISPONIBLE, libelle: 'Non évaluée' },
-]
+const COULEURS = COULEURS_OPPORTUNITE
+const LEGENDE = LEGENDE_OPPORTUNITES
 
 const TITRES: Record<CategorieEau, string> = {
   'eau de surface peu exploitée': 'Oui : de l’eau reste disponible près de vos terres en saison sèche',
   'nappe accessible': 'Oui, avec un puits ou un petit forage',
   'eau de surface déjà exploitée': 'L’eau est déjà très utilisée ici : la place est limitée',
-  "pas d'eau mobilisable identifiée": 'Pas d’eau repérée pour la contre-saison ici',
-  'non évaluée': 'Données sur l’eau en cours d’intégration',
+  "pas d'eau mobilisable identifiée": 'Pas d’eau repérée ici pour cultiver en saison sèche',
+  'non évaluée': 'Informations sur l’eau bientôt disponibles',
 }
 const RESUMES: Record<CategorieEau, string> = {
   'eau de surface peu exploitée': 'Oui, eau de surface libre',
   'nappe accessible': 'Oui, par forage',
   'eau de surface déjà exploitée': 'Eau déjà très utilisée',
   "pas d'eau mobilisable identifiée": 'Pas d’eau repérée',
-  'non évaluée': 'Données eau en cours',
+  'non évaluée': 'Bientôt disponible',
 }
 const OUI: CategorieEau[] = ['eau de surface peu exploitée', 'nappe accessible']
 const VERIFIER = 'Avant d’investir, vérifiez sur place le foncier, le sel du sol et l’accès à l’eau.'
-const FORAGE = 'Un forage à 1 L/s, pompé 10 h par jour, donne environ 36 m³ : de quoi arroser un demi-hectare de maraîchage.'
+const FORAGE = 'Un forage qui donne 1 litre par seconde, pompé 10 heures par jour, fournit environ 36 000 litres : de quoi arroser un demi-hectare de légumes.'
 
 export default function ContreSaison({ cadre, publier }: PropsMode) {
   const code = cadre.selection ?? cadre.user.code_departement
   const departement = cadre.ref.departements.find((d) => d.code_departement === code)
   const { data: opportunite, isPending } = useOpportunite(code)
   const { data: toutes } = useOpportunites()
-  const { data: choix } = useChoixCultures(code)
-  const { data: besoins } = useBesoins(code ? { code_departement: code } : {}, Boolean(code))
+  const choix = useActuelles(useChoixCultures(code))
+  const besoins = useActuelles(useBesoins(code ? { code_departement: code } : {}, Boolean(code)))
 
   // Absente (404 : mart pas encore construit) : comme « non évaluée »
   const categorie: CategorieEau = opportunite?.categorie_eau ?? 'non évaluée'
@@ -74,27 +75,37 @@ export default function ContreSaison({ cadre, publier }: PropsMode) {
   }
   const actions: Action[] = !opportunite ? [] : oui ? [
     ...(irriguees.length ? [{
-      texte: <>Cultures possibles en contre-saison : {irriguees.map((c, i) => <Fragment key={c}>{i > 0 && ', '}<Lien compact onClick={() => semerSurface(c)}>{libelle(c)}</Lien></Fragment>)}.</>,
+      texte: <>Cultures possibles en saison sèche : {irriguees.map((c, i) => <Fragment key={c}>{i > 0 && ', '}<Lien compact onClick={() => semerSurface(c)}>{libelle(c)}</Lien></Fragment>)}.</>,
     }] : []),
     ...(eauCible ? [{ texte: eauCible }] : []),
     { texte: VERIFIER },
   ] : categorie === 'eau de surface déjà exploitée' ? [{ texte: VERIFIER }]
-    : categorie === "pas d'eau mobilisable identifiée" ? [{ texte: 'Concentrez-vous sur l’hivernage.', vers: { mode: 'semer', libelle: 'Que semer ?' } }] : []
+    : categorie === "pas d'eau mobilisable identifiée" ? [{ texte: 'Concentrez-vous sur la saison des pluies.', vers: { mode: 'semer', libelle: 'Que semer ?' } }] : []
 
   const resume = !departement ? 'Choisissez un département' : isPending ? departement.departement : RESUMES[categorie]
 
-  // L'essentiel, pour l'oreille : la réponse, que faire, la vérification sur place
-  const aEcouter = useMemo<string[]>(() => {
-    if (!departement) return ['Touchez un département sur la carte pour savoir si l’eau y permet la contre-saison.']
-    if (isPending) return []
-    const phrases = [`À ${departement.departement} : ${titre}.`, ...(phrase ? [phrase] : [])]
-    if (oui && irriguees.length) phrases.push(`Cultures possibles en contre-saison : ${irriguees.map((c) => libelle(c)).join(', ')}.`)
-    if (oui && eauCible) phrases.push(eauCible)
-    if (categorie === "pas d'eau mobilisable identifiée") phrases.push('Concentrez-vous sur l’hivernage.')
-    if (oui || categorie === 'eau de surface déjà exploitée') phrases.push(VERIFIER)
-    phrases.push('Repérage indicatif, pas une étude de faisabilité.')
-    return phrases
-  }, [departement, isPending, titre, phrase, oui, irriguees, eauCible, categorie])
+  // La réponse en 1 à 3 lignes : le type d'eau (profondeur ou hectares), ce qu'elle permet, la vérification sur place
+  const o0 = opportunite
+  const permis = irriguees.map((c) => libelle(c))
+  const possibles = (() => {
+    let t = `Possible : ${permis.join(', ')}`
+    for (let k = permis.length - 1; t.length > 60 && k > 0; k--) t = `Possible : ${permis.slice(0, k).join(', ')}…`
+    return t
+  })()
+  const lignes: LigneCheck[] = !departement || isPending ? [] : [
+    ...(categorie === 'eau de surface peu exploitée' ? [{ etat: 'ok' as const, texte: o0?.surface_proche_eau_inexploitee_ha == null ? `Eau de surface : surface libre **${NON_DISPONIBLE_TXT}**` : `Eau de surface : **${nombre(o0.surface_proche_eau_inexploitee_ha)} ha** libres à 2 km de l’eau` }]
+      : categorie === 'nappe accessible' ? [{ etat: 'ok' as const, texte: `Eau sous la terre : à **${o0?.profondeur_classe_dominante ?? 'profondeur non disponible'}** de profondeur` }]
+        : categorie === 'eau de surface déjà exploitée' ? [{ etat: 'attention' as const, texte: o0?.part_proche_eau_exploitee_pct == null ? `Eau de surface : part déjà cultivée **${NON_DISPONIBLE_TXT}**` : `Eau de surface : **${nombre(o0.part_proche_eau_exploitee_pct)} %** déjà cultivés` }]
+          : categorie === "pas d'eau mobilisable identifiée" ? [{ etat: 'non' as const, texte: 'Pas d’eau utilisable repérée près de chez vous en saison sèche' }]
+            : [{ etat: 'info' as const, texte: 'Eau en saison sèche : **non évaluée** pour l’instant' }]),
+    ...(oui && permis.length ? [{ etat: 'info' as const, texte: possibles }] : []),
+    ...(categorie === "pas d'eau mobilisable identifiée" ? [{ etat: 'info' as const, texte: 'Concentrez-vous sur la saison des pluies' }] : []),
+    ...(oui || categorie === 'eau de surface déjà exploitée' ? [{ etat: 'info' as const, texte: 'Vérifiez sur place : le droit d’utiliser la terre, le sel dans le sol, l’accès à l’eau' }] : []),
+  ]
+  const cleLignes = lignes.map((l) => l.texte).join('|')
+  const titreFiche = !departement ? 'Choisissez un département' : isPending ? `À ${departement.departement}` : titre
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `lignes` est résumé par `cleLignes`
+  const aEcouter = useMemo<string[]>(() => (!departement ? aLire(titreFiche, [CHOISIR]) : isPending ? [] : aLire(titreFiche, lignes)), [departement, isPending, titreFiche, cleLignes])
   // Aucune phrase wolof sur l'eau n'est encore traduite : seule la réserve commune est lue
   const aEcouterWo = useMemo<string[] | undefined>(() => (departement && !isPending ? [FIN_WO] : undefined), [departement, isPending])
 
@@ -130,71 +141,74 @@ export default function ContreSaison({ cadre, publier }: PropsMode) {
   }, [toutes, code, cadre, aEcouter, aEcouterWo, resume])
   usePublier(publier, sortie)
 
-  if (!departement) return <Reponse titre="Choisissez un département" phrase="Touchez un département sur la carte pour voir l’eau disponible en saison sèche." />
+  if (!departement)
+    return <FicheReponse cadre={cadre} mode="contreSaison" cle="aucun" titre={titreFiche} lignes={[CHOISIR]} aEcouter={aEcouter} aEcouterWo={aEcouterWo} />
 
   const o = opportunite
   return (
-    <div>
-      <Reponse vivant cle={`${code}-${categorie}`} titre={isPending ? `À ${departement.departement}` : titre} phrase={phrase} />
-      {isPending && <Squelette lignes={2} />}
-
-      <AFaire aller={cadre.aller} actions={actions} />
-
-      {o && categorie === 'eau de surface peu exploitée' && (
-        <Cles>
-          <Cle valeur={nombre(o.surface_proche_eau_inexploitee_ha)} unite="ha" libelle="cultivables encore libres à moins de 2 km de l’eau" teinte={COULEURS.bleu} />
-          <Cle valeur={nombre(o.part_proche_eau_exploitee_pct)} unite="%" libelle="déjà cultivés en saison sèche" />
-          <Cle valeur={nombre(o.surface_eau_permanente_ha)} unite="ha" libelle="d’eau présente au moins 10 mois sur 12" />
-        </Cles>
-      )}
-      {o && categorie === 'nappe accessible' && (
+    <FicheReponse cadre={cadre} mode="contreSaison" cle={`${code}-${categorie}-${cible}`} titre={titreFiche} teinte={oui ? COULEURS.bleu : undefined} lignes={lignes}
+      etat={isPending ? <Squelette lignes={2} /> : undefined} aEcouter={aEcouter} aEcouterWo={aEcouterWo}
+      detail={isPending ? undefined : (
         <>
-          <Cles>
-            <Cle valeur={o.profondeur_classe_dominante ?? '—'} libelle="profondeur de la nappe" teinte={COULEURS.bleu} />
-            <Cle valeur={o.productivite_classe_dominante ?? '—'} libelle="débit attendu d’un forage" />
-            <Cle valeur={nombre(o.part_nappe_accessible_pct)} unite="%" libelle="du département où la nappe est accessible" />
-          </Cles>
-          <p className="mt-3 text-xs leading-relaxed text-white/70">{FORAGE}</p>
-        </>
-      )}
+          {phrase && <p className="mt-4 text-sm leading-relaxed text-white/70">{phrase}</p>}
+          <AFaire aller={cadre.aller} actions={actions} />
 
-      <LigneFiabilite parties={['Repérage indicatif, pas une étude de faisabilité', 'sources JRC, BGS, FAO']} />
-
-      {o && categorie !== 'non évaluée' && (
-        <Detail>
-          <Groupe titre="L’eau du département en saison sèche">
-            <Lignes>
-              <Ligne libelle="Eau permanente (10 mois sur 12)" valeur={nombre(o.surface_eau_permanente_ha, { unite: 'ha' })} detail="JRC" />
-              <Ligne libelle="Terres cultivables à moins de 2 km" valeur={nombre(o.surface_proche_eau_cultivable_ha, { unite: 'ha' })} />
-              <Ligne libelle="Dont nues en saison sèche" valeur={nombre(o.surface_proche_eau_inexploitee_ha, { unite: 'ha' })} />
-              <Ligne libelle="Déjà cultivées en saison sèche" valeur={pct(o.part_proche_eau_exploitee_pct)} detail="MODIS" />
-              <Ligne libelle="Profondeur de la nappe" valeur={o.profondeur_classe_dominante ?? 'non disponible'} detail="BGS" />
-              <Ligne libelle="Débit attendu d’un forage" valeur={o.productivite_classe_dominante ?? 'non disponible'} detail="BGS" />
-              <Ligne libelle="Nappe accessible (25 m, 1 L/s)" valeur={pct(o.part_nappe_accessible_pct)} detail="du département" />
-              <Ligne libelle="Surface équipée pour l’irrigation" valeur={nombre(o.surface_equipee_irrigation_ha, { unite: 'ha' })} detail="FAO, vers 2005" />
-            </Lignes>
-          </Groupe>
-          {irriguees.length > 0 && (
-            <Groupe titre="Eau d’irrigation pour 1 ha · estimation, non mesurée">
-              <Lignes>
-                {irriguees.map((c) => {
-                  const v = volumes.get(c) ?? null
-                  return <Ligne key={c} libelle={libelle(c)} valeur={nombre(v, { unite: 'm³' })} detail={v === null ? undefined : `${heuresPompage(v)} à 1 L/s`} />
-                })}
-              </Lignes>
-            </Groupe>
+          {o && categorie === 'eau de surface peu exploitée' && (
+            <Cles>
+              <Cle valeur={nombre(o.surface_proche_eau_inexploitee_ha)} unite="ha" libelle="cultivables encore libres à moins de 2 km de l’eau" teinte={COULEURS.bleu} />
+              <Cle valeur={nombre(o.part_proche_eau_exploitee_pct)} unite="%" libelle="déjà cultivés en saison sèche" />
+              <Cle valeur={nombre(o.surface_eau_permanente_ha)} unite="ha" libelle="d’eau présente au moins 10 mois sur 12" />
+            </Cles>
           )}
-        </Detail>
-      )}
+          {o && categorie === 'nappe accessible' && (
+            <>
+              <Cles>
+                <Cle valeur={o.profondeur_classe_dominante ?? '—'} libelle="profondeur de l’eau sous terre" teinte={COULEURS.bleu} />
+                <Cle valeur={o.productivite_classe_dominante ?? '—'} libelle="débit attendu d’un forage" />
+                <Cle valeur={nombre(o.part_nappe_accessible_pct)} unite="%" libelle="du département où l’eau sous terre est accessible" />
+              </Cles>
+              <p className="mt-3 text-xs leading-relaxed text-white/70">{FORAGE}</p>
+            </>
+          )}
 
-      <Methode>
-        <p>Les nappes viennent d’une carte continentale (BGS, 1:20 millions) : un ordre de grandeur par département, pas l’emplacement d’un forage.</p>
-        <p>Les surfaces irriguées de la FAO datent d’environ 2005 ; la végétation de saison sèche (MODIS 2021-2024), plus récente, décide de « déjà exploitée ».</p>
-        <p>L’eau de surface (JRC) s’arrête en 2021 : les retenues récentes peuvent manquer.</p>
-        <p>Les hectares sont bruts : une terre nue près de l’eau peut être une réserve, un parcours ou un terrain litigieux.</p>
-        <p>Ces données n’ont pas d’année : le choix de l’année n’apparaît pas ici.</p>
-        {oui && cible && <p>Heures de pompage : volume de la zone pour {laCulture(cible)} divisé par 3,6 m³ par heure (1 L/s), arrondi à 50.</p>}
-      </Methode>
-    </div>
+          <LigneFiabilite parties={['Repérage indicatif, à vérifier sur place', 'sources JRC, BGS, FAO']} />
+
+          {o && categorie !== 'non évaluée' && (
+            <>
+              <Groupe titre="L’eau du département en saison sèche">
+                <Lignes>
+                  <Ligne libelle="Eau présente toute l’année (10 mois sur 12)" valeur={nombre(o.surface_eau_permanente_ha, { unite: 'ha' })} detail="JRC" />
+                  <Ligne libelle="Terres cultivables à moins de 2 km" valeur={nombre(o.surface_proche_eau_cultivable_ha, { unite: 'ha' })} />
+                  <Ligne libelle="Dont non cultivées en saison sèche" valeur={nombre(o.surface_proche_eau_inexploitee_ha, { unite: 'ha' })} />
+                  <Ligne libelle="Déjà cultivées en saison sèche" valeur={pct(o.part_proche_eau_exploitee_pct)} detail="MODIS" />
+                  <Ligne libelle="Profondeur de l’eau sous terre" valeur={o.profondeur_classe_dominante ?? 'non disponible'} detail="BGS" />
+                  <Ligne libelle="Débit attendu d’un forage" valeur={o.productivite_classe_dominante ?? 'non disponible'} detail="BGS" />
+                  <Ligne libelle="Eau sous terre accessible (25 m, 1 L/s)" valeur={pct(o.part_nappe_accessible_pct)} detail="du département" />
+                  <Ligne libelle="Surface équipée pour l’irrigation" valeur={nombre(o.surface_equipee_irrigation_ha, { unite: 'ha' })} detail="FAO, vers 2005" />
+                </Lignes>
+              </Groupe>
+              {irriguees.length > 0 && (
+                <Groupe titre="Eau pour arroser 1 ha · estimation">
+                  <Lignes>
+                    {irriguees.map((c) => {
+                      const v = volumes.get(c) ?? null
+                      return <Ligne key={c} libelle={libelle(c)} valeur={nombre(v, { unite: 'm³' })} detail={v === null ? undefined : `${heuresPompage(v)} à 1 L/s`} />
+                    })}
+                  </Lignes>
+                </Groupe>
+              )}
+            </>
+          )}
+
+          <Methode>
+            <p>Les nappes viennent d’une carte continentale (BGS, 1:20 millions) : un ordre de grandeur par département, pas l’emplacement d’un forage.</p>
+            <p>Les surfaces irriguées de la FAO datent d’environ 2005 ; la végétation de saison sèche (MODIS 2021-2024), plus récente, décide de « déjà exploitée ».</p>
+            <p>L’eau de surface (JRC) s’arrête en 2021 : les retenues récentes peuvent manquer.</p>
+            <p>Les hectares sont bruts : une terre nue près de l’eau peut être une réserve, un parcours ou un terrain litigieux.</p>
+            <p>Ces données n’ont pas d’année : le choix de l’année n’apparaît pas ici.</p>
+            {oui && cible && <p>Heures de pompage : volume de la zone pour {laCulture(cible)} divisé par 3,6 m³ par heure (1 L/s), arrondi à 50.</p>}
+          </Methode>
+        </>
+      )} />
   )
 }

@@ -67,6 +67,14 @@ def vulnerabilite_departement(code: str) -> str:
     return f"vulnerabilite:departement:{code}"
 
 
+def opportunites(couleur: str | None) -> str:
+    return f"opportunites:carte:{couleur or TOUTES}"
+
+
+def opportunites_departement(code: str) -> str:
+    return f"opportunites:departement:{code}"
+
+
 # ---- modèles d'IA (SALTIS.ML)
 ANNEE_TYPE = "type"
 
@@ -77,10 +85,6 @@ def prev_saison_annee(annee: int) -> str:
 
 def prev_saison_departement(code: str) -> str:
     return f"prev:saison:departement:{code}"
-
-
-def semblables(code: str, annee: int, moment: str | None) -> str:
-    return f"prev:semblables:{code}:{annee}:{moment or TOUTES}"
 
 
 def rendement(code: str, annee: int, culture: str | None) -> str:
@@ -103,9 +107,34 @@ def evaluation(modele: str | None) -> str:
     return f"prev:evaluation:{modele or TOUTES}"
 
 
-def opportunites(couleur: str | None) -> str:
-    return f"opportunites:carte:{couleur or TOUTES}"
+def prix_intrants(campagne: int | None) -> str:
+    return f"prix:{campagne or TOUTES}"
 
 
-def opportunites_departement(code: str) -> str:
-    return f"opportunites:departement:{code}"
+def cadre_harmonise(code: str | None) -> str:
+    return f"cadre-harmonise:{code or TOUTES}"
+
+
+# ---- Observatoire Sénégal 2050
+def obs_filtres() -> str:
+    return "obs:filtres"
+
+
+def obs_indicateurs(annee: int, culture: str, zone: str) -> str:
+    return f"obs:indicateurs:{annee}:{culture}:{zone}"
+
+
+def obs_serie(culture: str, zone: str, indicateur: str) -> str:
+    return f"obs:serie:{culture}:{zone}:{indicateur}"
+
+
+def obs_carte(annee: int, culture: str, indicateur: str) -> str:
+    return f"obs:carte:{annee}:{culture}:{indicateur}"
+
+
+def obs_classement(annee: int, culture: str, indicateur: str) -> str:
+    return f"obs:classement:{annee}:{culture}:{indicateur}"
+
+
+def obs_objectifs(culture: str | None, national: bool) -> str:
+    return f"obs:objectifs:{culture or TOUTES}:{'pays' if national else 'infra'}"

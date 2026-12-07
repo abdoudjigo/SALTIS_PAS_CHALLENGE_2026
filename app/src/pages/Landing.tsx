@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ArrowDown, CalendarDays, CloudRain, CloudSun, Layers, ShieldAlert, Sprout, Truck, Wheat, X, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowRight, CalendarDays, CloudRain, CloudSun, Layers, ShieldAlert, Sprout, Truck, Wheat, X, type LucideIcon } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { useCarte, useReferentiels, useTerritoires, useVulnerabilite } from '../hooks/donnees'
@@ -8,14 +8,15 @@ import { PiedDePage } from '../landing/PiedDePage'
 import { Portes } from '../landing/Portes'
 import { Sources } from '../landing/Sources'
 import { libelle, mm, nombre } from '../lib/format'
-import type { VueCarte } from '../scene/Carte'
-import { couleurAnomalie, couleurVulnerabilite, NIVEAUX, NON_DISPONIBLE } from '../scene/couleurs'
-import { useContours, useContoursZones } from '../scene/fonds'
-import { cleZone, SENEGAL, ZONES } from '../scene/geo'
+import { ACCUEIL, useMeta } from '../lib/meta'
+import type { VueCarte } from '../scene/carte/Carte'
+import { couleurAnomalie, couleurVulnerabilite, NIVEAUX, NON_DISPONIBLE } from '../scene/carte/couleurs'
+import { useContours, useContoursZones } from '../scene/carte/fonds'
+import { cleZone, SENEGAL, ZONES } from '../scene/carte/geo'
 import type { NiveauAdequation } from '../types/marts'
 import { useModeRendu } from '../lib/modeRendu'
 
-const Carte = lazy(() => import('../scene/Carte'))
+const Carte = lazy(() => import('../scene/carte/Carte'))
 
 type Etape = 'zones' | 'ciel' | 'terre' | 'decision' | 'entrer'
 
@@ -77,11 +78,11 @@ function Legende({ titre, gauche, droite, degrade }: { titre: string; gauche: st
 
 function Points({ points, teinte }: { points: [LucideIcon, string][]; teinte: string }) {
   return (
-    <ul className="mt-5 space-y-3 border-t border-trait pt-5">
+    <ul className="mt-4 space-y-2.5 border-t border-trait pt-4 sm:mt-5 sm:space-y-3 sm:pt-5">
       {points.map(([Icone, texte]) => (
-        <li key={texte} className="flex items-start gap-3 text-md leading-snug text-encre">
-          <span className={clsx('point-3d grid size-9 shrink-0 place-items-center rounded-xl bg-white', teinte)}><Icone className="size-[18px]" aria-hidden /></span>
-          <span className="pt-1.5">{texte}</span>
+        <li key={texte} className="flex items-start gap-3 text-sm leading-snug text-encre sm:text-md">
+          <span className={clsx('point-3d grid size-8 shrink-0 place-items-center rounded-xl bg-white sm:size-9', teinte)}><Icone className="size-[18px]" aria-hidden /></span>
+          <span className="pt-1 sm:pt-1.5">{texte}</span>
         </li>
       ))}
     </ul>
@@ -91,9 +92,9 @@ function Points({ points, teinte }: { points: [LucideIcon, string][]; teinte: st
 function Recit({ id, cote, surtitre, titre, children }: { id: Etape; cote: 'gauche' | 'droite'; surtitre: string; titre: string; children: ReactNode }) {
   return (
     <section id={id} data-chapitre className="pointer-events-none relative flex min-h-[120svh] scroll-mt-0 items-end px-4 pb-[12svh] sm:px-8 lg:items-center lg:px-[6vw] lg:pb-0">
-      <div className={clsx('fiche reveler pointer-events-auto w-full max-w-[27rem] rounded-3xl p-6 sm:p-8', cote === 'droite' && 'lg:ml-auto')}>
+      <div className={clsx('fiche reveler pointer-events-auto w-full max-w-[27rem] rounded-3xl p-5 sm:p-8', cote === 'droite' && 'lg:ml-auto')}>
         <p className="text-2xs font-medium tracking-etiquette text-encre-douce uppercase">{surtitre}</p>
-        <h2 className="mt-2 font-titre text-titre-recit font-semibold text-encre">{titre}</h2>
+        <h2 className="mt-2 font-titre text-[1.65rem] leading-tight font-semibold text-encre sm:text-titre-recit">{titre}</h2>
         {children}
       </div>
     </section>
@@ -110,6 +111,7 @@ function Chiffre({ valeur, texte, teinte }: { valeur: string; texte: string; tei
 }
 
 export default function Landing() {
+  useMeta(ACCUEIL)
   const { hash } = useLocation()
   const mode = useModeRendu()
   const large = useLargeEcran()
@@ -132,6 +134,9 @@ export default function Landing() {
   }
   // Petit délai : passer d'une zone à l'autre ne fait pas clignoter la fiche
   const cacherZone = () => {
+    // Écran tactile : la fiche reste ouverte jusqu'à la croix, un toucher ailleurs ou une autre zone (sinon le
+    // simple fait de toucher la fiche, qui fait perdre le focus à la pastille, la refermait sous le doigt)
+    if (!window.matchMedia('(hover: hover)').matches) return
     clearTimeout(fermeture.current)
     fermeture.current = window.setTimeout(() => setZone(null), 130)
   }
@@ -248,44 +253,62 @@ export default function Landing() {
       {/* La page laisse passer la souris jusqu'à la carte ; seuls les blocs de contenu la captent */}
       <main className="pointer-events-none relative">
         {/* --- Hero : du globe aux 6 zones agroécologiques ------------------------------------ */}
-        <section id="zones" data-chapitre className="pointer-events-none relative flex min-h-svh flex-col justify-end px-4 pt-28 pb-6 sm:px-8 lg:justify-center lg:px-[6vw] lg:pb-24">
+        <section id="zones" data-chapitre className="pointer-events-none relative flex min-h-svh flex-col justify-end px-4 pt-[44svh] pb-6 sm:px-8 sm:pt-28 lg:justify-start lg:px-[6vw] lg:pt-32 lg:pb-[clamp(10rem,24svh,14rem)]">
           <div className="voile-clair absolute inset-0" aria-hidden />
           <div className="aurore absolute inset-0" aria-hidden />
-          <div className="pointer-events-auto relative max-w-[35rem]">
-            <p className="vitrine-entree flex items-center gap-2.5 text-xs font-medium tracking-etiquette text-encre-douce uppercase">
-              <span className="text-pluie-500">Assaman</span> le ciel
-              <span className="h-px w-6 bg-trait" aria-hidden />
-              <span className="text-terre-500">Suuf</span> la terre
-            </p>
-            <h1 className="vitrine-entree mt-5 font-titre text-titre-hero font-semibold text-balance text-encre" style={delai(0.1)} lang="wo">
-              Dalal ak <span className="text-pluie-500">jàmm</span>.
-            </h1>
-            <p className="vitrine-entree mt-2 font-titre text-xl text-encre-douce italic" style={delai(0.18)}>Bienvenue, en paix.</p>
-            <p className="vitrine-entree mt-6 max-w-md text-lg leading-relaxed text-encre-douce" style={delai(0.25)}>
-              La pluie, le sol et les cultures des 45 départements du Sénégal, réunis sur une seule carte pour savoir quoi semer et où porter les intrants.
-            </p>
-            <div className="vitrine-entree mt-8 flex flex-wrap items-center gap-3" style={delai(0.4)}>
-              <button type="button" onClick={() => setPortes(true)} className="bouton-ciel inline-flex min-h-12 items-center rounded-full bg-vert-700 px-6 text-md font-semibold text-white transition hover:bg-vert-900 active:scale-[0.98]">
-                Entrer dans la carte
-              </button>
-              <a href="#ciel" className="inline-flex min-h-12 items-center gap-2 rounded-full border border-trait bg-white/80 px-6 text-md font-medium text-encre backdrop-blur transition hover:border-encre/40">
-                Voir le récit <ArrowDown className="size-4" aria-hidden />
-              </a>
+          {/* Téléphone : la carte occupe le haut de l'écran, le texte se lit en dessous sur un fond clair (jamais sur les couleurs) */}
+          <div className="absolute inset-x-0 top-[36svh] bottom-0 bg-linear-to-b from-white/0 via-white/95 via-30% to-white sm:hidden" aria-hidden />
+          {/* Ordinateur : le bloc occupe toute la hauteur de la colonne gauche, en trois temps (marque, accueil, action) */}
+          <div className="pointer-events-auto relative max-w-[35rem] lg:flex lg:max-w-[min(40rem,44vw)] lg:flex-1 lg:flex-col lg:justify-between lg:gap-12">
+            <div className="vitrine-entree">
+              <p className="flex items-center gap-3 text-xs font-semibold tracking-[0.18em] text-encre-douce uppercase">
+                <span className="h-px w-8 bg-encre-douce/50" aria-hidden />Aide à la décision agricole
+              </p>
+              <p className="mt-3 font-titre text-xl leading-snug font-medium text-pretty text-encre sm:mt-4 sm:text-[1.75rem] lg:text-[2rem]">
+                <span className="font-semibold text-pluie-500">Assaman</span>-<span className="font-semibold text-terre-500">Suuf</span>, votre plateforme web d’intelligence artificielle pour vos décisions agricoles.
+              </p>
+            </div>
+
+            <div className="mt-6 sm:mt-10 lg:mt-0">
+              <h1 className="vitrine-entree font-titre text-titre-hero font-semibold text-balance text-encre" style={delai(0.1)} lang="wo">
+                Dalal ak <span className="text-pluie-500">jàmm</span>.
+              </h1>
+              <p className="vitrine-entree mt-2 font-titre text-xl text-encre-douce italic sm:mt-3 sm:text-2xl" style={delai(0.18)}>Bienvenue.</p>
+            </div>
+
+            <div className="mt-5 sm:mt-8 lg:mt-0 lg:border-t lg:border-trait lg:pt-8">
+              <p className="vitrine-entree max-w-xl text-base leading-relaxed text-pretty text-encre-douce max-sm:hidden sm:text-lg sm:text-justify sm:hyphens-auto" style={delai(0.25)} lang="fr">
+                La pluie, le sol et les cultures des 45 départements du Sénégal, réunis sur une seule carte pour savoir quoi semer et où porter les intrants.
+              </p>
+              <div className="vitrine-entree mt-1 flex flex-wrap items-center gap-3 sm:mt-7" style={delai(0.4)}>
+                {/* Un seul appel à l'action ; le récit reste accessible par un simple lien */}
+                <button type="button" onClick={() => setPortes(true)} className="bouton-action group min-h-12 pr-5 pl-6 text-md">
+                  Entrer dans la carte <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" aria-hidden />
+                </button>
+                <a href="#ciel" className="inline-flex min-h-12 items-center gap-2 px-2 text-md font-medium text-encre-douce underline-offset-4 transition hover:text-encre hover:underline">
+                  Voir le récit <ArrowDown className="size-4" aria-hidden />
+                </a>
+              </div>
             </div>
           </div>
 
           {/* Les 6 zones : le survol (ou le toucher) allume la zone sur la carte et montre sa fiche */}
           <div className="pointer-events-auto relative mt-9 lg:absolute lg:inset-x-[6vw] lg:bottom-7 lg:mt-0">
             {ficheZone && (
-              <div key={ficheZone.cle} aria-live="polite" className="fiche surgir pointer-events-none mb-3 max-w-md rounded-3xl p-5 lg:absolute lg:right-0 lg:bottom-full lg:z-10 lg:mb-4 lg:w-[24rem]">
+              <div key={ficheZone.cle} aria-live="polite" data-zone=""
+                className="fiche fiche-zone pointer-events-auto fixed max-lg:bg-white! inset-x-0 bottom-0 z-50 max-h-[75svh] overflow-y-auto overscroll-contain rounded-t-[1.75rem] px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:pointer-events-none lg:absolute lg:inset-x-auto lg:right-0 lg:bottom-full lg:z-10 lg:mb-4 lg:max-h-none lg:w-[24rem] lg:overflow-visible lg:rounded-3xl lg:p-5">
+                {/* Téléphone : une feuille qui monte du bas, comme dans une application (poignée, croix, action) */}
+                <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-trait lg:hidden" aria-hidden />
                 <div className="flex items-start justify-between gap-4">
-                  <div>
+                  <div className="min-w-0">
                     <p className="flex items-center gap-2 font-titre text-xl font-semibold tracking-tight">
                       <span className="size-2.5 rounded-full" style={{ background: ficheZone.couleur }} aria-hidden />
                       {ficheZone.nom}
                     </p>
                     <p className="mt-1 text-sm leading-relaxed text-encre-douce">{ficheZone.repere}</p>
                   </div>
+                  <button type="button" onClick={() => setZone(null)} aria-label="Fermer la fiche"
+                    className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-encre-douce active:bg-vert-50 lg:hidden"><X className="size-5" aria-hidden /></button>
                 </div>
                 <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-trait pt-4 text-sm">
                   <div>
@@ -305,10 +328,13 @@ export default function Landing() {
                     </div>
                   )}
                 </dl>
+                <button type="button" onClick={() => setPortes(true)} className="bouton-action mt-5 min-h-12 w-full text-md lg:hidden">
+                  Explorer sur la carte <ArrowRight className="size-4" aria-hidden />
+                </button>
               </div>
             )}
             <p className="mb-2.5 text-2xs font-medium tracking-etiquette text-encre-douce uppercase">6 zones agroécologiques</p>
-            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+            <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto overscroll-x-contain px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
               {ZONES.map((z, i) => (
                 <button
                   key={z.cle}
@@ -322,7 +348,7 @@ export default function Landing() {
                   aria-current={zoneMontree === z.cle ? 'true' : undefined}
                   style={delai(0.5 + i * 0.07)}
                   className={clsx(
-                    'vitrine-entree inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition duration-300',
+                    'vitrine-entree inline-flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition duration-300',
                     zoneMontree === z.cle ? 'border-encre bg-encre text-white' : 'border-trait bg-white/80 text-encre backdrop-blur hover:border-encre/40',
                   )}
                 >
@@ -336,7 +362,7 @@ export default function Landing() {
 
         {/* --- Le récit : la carte change à chaque chapitre ------------------------------------ */}
         <Recit id="ciel" cote="droite" surtitre="Assaman · le ciel" titre="La pluie, suivie et annoncée">
-          <p className="mt-3 text-md leading-relaxed text-encre-douce">
+          <p className="mt-3 text-md leading-relaxed text-encre-douce max-sm:hidden">
             La pluie de chaque département : ce qui est tombé, la normale, et la prévision pour la saison.
           </p>
           <Points teinte="text-pluie-700" points={[
@@ -348,7 +374,7 @@ export default function Landing() {
         </Recit>
 
         <Recit id="terre" cote="gauche" surtitre="Suuf · la terre" titre="Le sol et les territoires fragiles">
-          <p className="mt-3 text-md leading-relaxed text-encre-douce">
+          <p className="mt-3 text-md leading-relaxed text-encre-douce max-sm:hidden">
             La terre de chaque département : son sol, ses rendements passés, et sa fragilité quand la saison est mauvaise.
           </p>
           <Points teinte="text-terre-700" points={[
@@ -360,7 +386,7 @@ export default function Landing() {
         </Recit>
 
         <Recit id="decision" cote="droite" surtitre="La décision" titre="Semer au bon endroit, au bon moment">
-          <p className="mt-3 text-md leading-relaxed text-encre-douce">
+          <p className="mt-3 text-md leading-relaxed text-encre-douce max-sm:hidden">
             Le ciel et la terre réunis : quoi semer, quand semer, et où porter les intrants.
           </p>
           <Points teinte="text-vert-700" points={[

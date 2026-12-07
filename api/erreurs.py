@@ -40,6 +40,7 @@ def reponses_erreurs(*statuts: int) -> dict[int | str, dict]:
         413: "Audio trop long (30 secondes au plus)",
         429: "Trop de requêtes depuis cette adresse (voir l'en-tête Retry-After)",
         422: "Audio vide ou rien d'entendu",
-        503: "Cache pas encore prêt (préchargement en cours) ou indisponible ; voix wolof non configurée",
+        502: "Envoi externe échoué (avis par e-mail ou rédaction IA)",
+        503: "Cache pas encore prêt (préchargement en cours) ou indisponible ; voix wolof, rédaction IA ou envoi des avis non configurés",
     }
     return {s: {"model": ReponseErreur, "description": descriptions[s]} for s in statuts}

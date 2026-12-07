@@ -16,8 +16,11 @@ Plateforme d'aide à la décision agricole au Sénégal — **équipe AKAI**, SA
 |---|---|---|
 | **A** · Agroclimat | Quelle pluie, quelle saison ? | `/agroclimat`, `/suivi-decadaire` |
 | **B** · Cultures | Que semer, avec quel cycle ? | `/choix-cultures` |
-| **C** · Besoins | Combien d'intrants ? | `/besoins` |
+| **C** · Besoins | Combien d'intrants, à quel prix ? | `/besoins`, `/prix-intrants` |
 | **D** · AgroDistrib | Comment répartir les intrants ? | `/agrodistrib`, `/vulnerabilite` |
+| **F** · Cadre harmonisé | Où l'insécurité alimentaire est-elle forte ? | `/cadre-harmonise` |
+| **G** · Observatoire | Que produit le Sénégal, où, et où en est-il des objectifs ? | `/observatoire` |
+| **E** · Opportunités | Où semer court ou long, où produire toute l'année, où investir ? | `/opportunites` |
 
 ### Comment les données sont servies
 
@@ -45,7 +48,7 @@ précédente est conservée pour un retour arrière instantané.
 - Les besoins sont des **références historiques**, pas des prévisions. Aucune dose n'est encore validée par un spécialiste.
 - Chaque réponse porte ses limites dans `meta.avertissements`.
 
-Contrat détaillé des colonnes : `docs/contrat-donnees.md`. Estimations indicatives, pas des garanties.
+Contrat détaillé des colonnes : `docs/technique/contrat-donnees.md`. Estimations indicatives, pas des garanties.
 """
 
 TAGS = [
@@ -53,15 +56,26 @@ TAGS = [
     {"name": "A · Carte agroclimatique", "description": "Bilan de chaque saison (`MART_CARTE_AGROCLIMAT`), département × campagne."},
     {"name": "A · Suivi décadaire", "description": "Suivi en cours de campagne (`MART_SUIVI_DECADAIRE`), décade par décade."},
     {"name": "B · Choix des cultures", "description": "Adéquation des cycles et des variétés (`MART_CHOIX_CULTURES`)."},
-    {"name": "C · Besoins en intrants", "description": "Besoins de référence (`MART_BESOINS`) et totaux additifs."},
+    {"name": "C · Besoins en intrants", "description": "Besoins de référence (`MART_BESOINS`), totaux additifs et prix des "
+     "intrants (`DIM_PRIX_INTRANT`, facultatif : 404 `prix_indisponible` tant qu'il n'est pas construit)."},
     {"name": "D · AgroDistrib", "description": "Critères de répartition des intrants (`MART_TERRITOIRES_AGRODISTRIB`)."},
     {"name": "D · Vulnérabilité", "description": "Score relatif et indicatif (`MART_VULNERABILITE_DEPARTEMENT`, méthode v1)."},
     {"name": "E · Opportunités", "description": "Carte à trois couleurs (`MART_CARTE_OPPORTUNITES`) : jaune saison courte, "
-     "vert saison longue, bleu eau mobilisable en saison sèche. Voir `docs/carte-opportunites.md`."},
-    {"name": "IA · Prévisions", "description": "Résultats des 4 modèles d'IA (`SALTIS.ML`) : saison qui vient, années semblables, "
+     "vert saison longue, bleu eau mobilisable en saison sèche. Conseils agriculteur et investisseur. "
+     "Voir `docs/technique/carte-opportunites.md`."},
+    {"name": "F · Cadre harmonisé", "description": "Phase d'insécurité alimentaire (CILSS) par département, dernier cycle "
+     "(`MART_CADRE_HARMONISE_DEPARTEMENT`, facultatif : 404 `cadre_harmonise_indisponible`). Licence CC BY. "
+     "Couleurs : `/referentiels/phases-cadre-harmonise`."},
+    {"name": "G · Observatoire", "description": "Observatoire Sénégal 2050 : production, superficie et rendement par département, région "
+     "et pays (1981-2021), rendement national FAOSTAT en série distincte, objectifs officiels (SSA, LPSAE). "
+     "`MART_OBSERVATOIRE_SERIES` et `MART_OBSERVATOIRE_OBJECTIFS`, facultatifs : 404 `observatoire_indisponible`. "
+     "Valeur absente = null, jamais 0 ; aucune prévision."},
+    {"name": "IA · Prévisions", "description": "Résultats des 3 modèles d'IA (`SALTIS.ML`) : saison qui vient, "
      "rendement et alerte récolte, date de semis, et leur fiabilité. Voir `ml/MODELES.md`."},
     {"name": "IA · Voix", "description": "Question parlée (wolof) ou écrite (français) → réponse courte tirée des données, "
      "en français et en wolof, avec la vue de la carte à afficher. Voir `voix/README.md`."},
+    {"name": "Avis", "description": "`POST /avis` : avis des ONG envoyé à l'équipe par e-mail (SMTP), sans stockage. "
+     "Tout est facultatif ; 5 envois par adresse et par 10 minutes ; 503 si l'envoi n'est pas configuré, 502 s'il échoue."},
     {"name": "Système et cache", "description": "Santé, état du cache Redis, rafraîchissement et retour arrière (jeton d'administration)."},
 ]
 

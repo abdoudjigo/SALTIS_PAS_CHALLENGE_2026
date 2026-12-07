@@ -7,7 +7,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Parametres(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # env_ignore_empty : une variable laissée vide (« SMTP_PORT= », copiée de .env.example) prend la valeur par défaut
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore", env_ignore_empty=True)
 
     # Snowflake : mêmes variables que dbt. Les marts sont lus dans <database>.<schema_marts>.
     snowflake_account: str = ""
@@ -23,6 +24,20 @@ class Parametres(BaseSettings):
     # IA vocale (wolof) : Space Hugging Face voix/space/ (ex. « akai/assaman-suuf-voix ») ; vide = voix wolof désactivée
     voix_space: str = ""
     hf_token: SecretStr = SecretStr("")
+    # Service « voix » séparé (deploy/Dockerfile.voix), ex. http://voix:8090 ; vide = synthèse dans l'API si torch est
+    # installé (développement). En production, la voix ne tourne plus dans l'API (audit, constat ARC-02).
+    voix_service_url: str = ""
+    # Délai d'attente d'une synthèse par le service (s) : au-delà, 503 et le texte wolof reste affiché
+    voix_service_delai_s: float = Field(90, gt=0, le=170)
+    # Questions posées à la voix (POST /voix/texte, /voix/question). Ouvertes par défaut depuis que l'assistant de la
+    # scène s'en sert (audit BE-02 : « rouvrir quand un client existe ») ; false coupe l'assistant.
+    voix_questions: bool = True
+
+    # Explications des exports PDF : API compatible OpenAI. Par défaut Groq, offre gratuite (clé sur console.groq.com),
+    # modèle « production » ; vide = génération IA désactivée (repères de lecture sans IA).
+    llm_api_key: SecretStr = SecretStr("")
+    llm_base_url: str = "https://api.groq.com/openai/v1"
+    llm_model: str = "openai/gpt-oss-120b"
 
     # Serveur (python -m api)
     api_host: str = "127.0.0.1"
@@ -48,8 +63,18 @@ class Parametres(BaseSettings):
     limite_requetes_par_minute: int = Field(1200, ge=0)
     limite_voix_texte_par_minute: int = Field(60, ge=0)
     limite_voix_synthese_par_minute: int = Field(20, ge=0, description="Reconnaissance et synthèse vocales (coûteuses)")
+    # Voix française des guides (Piper) : une requête par phrase, les phrases déjà dites sont servies depuis le cache
+    limite_voix_francais_par_minute: int = Field(120, ge=0)
+    limite_llm_par_minute: int = Field(5, ge=0, description="Rédaction d'explications IA pour les exports PDF")
     limite_admin_par_minute: int = Field(10, ge=0)
     taille_max_json_octets: int = Field(64 * 1024, ge=1024)
+
+    # Avis ONG envoyés par e-mail (POST /avis). Une variable vide = envoi indisponible (503), l'API continue.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    avis_destinataire: str = ""
     voix_cache_max_fichiers: int = Field(400, ge=0, description="Voix gardées sur disque (au-delà, la voix n'est plus enregistrée)")
 
 
