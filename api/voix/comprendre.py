@@ -10,12 +10,19 @@ import unicodedata
 from dataclasses import dataclass
 
 # Mots-clés → fonctionnalité. Wolof À FAIRE RELIRE par un locuteur de l'équipe.
+# Les mots marqués « Kallaama » sont ceux que les agriculteurs emploient le plus à la radio (émissions agricoles
+# transcrites, docs/technique/kallaama-vocabulaire.md), français compris : ils en glissent beaucoup dans leur wolof.
+# « prévision » n'y est pas : il mène aux bulletins de l'ANACIM (bulletins.THEMES, « perspectives »).
 INTENTIONS: dict[str, tuple[str, ...]] = {
-    "semis": ("ji", "jiwu", "jiyin", "kañ", "kan", "semer", "semis", "semence", "planter", "quand"),
-    "besoins": ("soxla", "besoin", "engrais", "npk", "uree", "dap", "fumier", "ndawal", "ektaar", "hectare", "surface"),
-    "culture": ("bey", "beykat", "ngoob", "goob", "recolte", "rendement", "culture", "cultiver", "lan laa"),
+    "semis": ("ji", "jiwu", "jiyin", "kañ", "kan", "semer", "semis", "semence", "planter", "quand",
+              "jiw", "jiwee", "semences"),  # Kallaama
+    "besoins": ("soxla", "besoin", "engrais", "npk", "uree", "dap", "fumier", "ndawal", "ektaar", "hectare", "surface",
+                "hectares"),  # Kallaama
+    "culture": ("bey", "beykat", "ngoob", "goob", "recolte", "rendement", "culture", "cultiver", "lan laa",
+                "mbay", "goobee", "recolter", "recoltes", "rendements"),  # Kallaama
     "alerte": ("alerte", "chute", "chuter", "danger", "departements a surveiller", "surveiller", "wanniku"),
-    "saison": ("taw", "nawet", "pluie", "pleuvoir", "saison", "hivernage", "meteo"),
+    "saison": ("taw", "nawet", "pluie", "pleuvoir", "saison", "hivernage", "meteo",
+               "ndox", "jaww", "climat", "millimetre", "millimetres", "milimetre", "milimetres"),  # Kallaama
 }
 ORDRE = ("semis", "besoins", "alerte", "culture", "saison")  # du plus précis au plus général
 
@@ -61,10 +68,10 @@ MOTS_HORS_CHAMP = ("ravageur", "chenille", "sauteriau", "criquet", "insecte", "m
 # Noms wolof (et variantes de transcription) → culture de la plateforme. À FAIRE RELIRE.
 CULTURES_WOLOF: dict[str, str] = {
     "gerte": "ARACHIDE", "arachide": "ARACHIDE",
-    "dugub": "MIL (SOUNA)", "suna": "MIL (SOUNA)", "souna": "MIL (SOUNA)", "mil": "MIL (SOUNA)",
+    "dugub": "MIL (SOUNA)", "suuna": "MIL (SOUNA)", "suna": "MIL (SOUNA)", "souna": "MIL (SOUNA)", "mil": "MIL (SOUNA)",
     "basi": "SORGHO", "sorgho": "SORGHO",
     "mboq": "MAÏS", "mbokk": "MAÏS", "mais": "MAÏS",
-    "niebe": "NIÉBÉ", "nebbe": "NIÉBÉ", "ñebbe": "NIÉBÉ",
+    "niebe": "NIÉBÉ", "ñebe": "NIÉBÉ", "nebbe": "NIÉBÉ", "ñebbe": "NIÉBÉ",  # « ñebe » : l'orthographe de Kallaama
     "ceeb": "RIZ (IRRIGUÉ)", "malo": "RIZ (IRRIGUÉ)", "riz": "RIZ (IRRIGUÉ)",
     "beref": "SÉSAME", "sesame": "SÉSAME", "bene": "SÉSAME",
     "xaal": "PASTÈQUE", "pasteque": "PASTÈQUE",
