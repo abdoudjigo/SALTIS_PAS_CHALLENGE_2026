@@ -404,7 +404,7 @@ export default function Campagne({ cadre, publier }: PropsMode) {
               <Morceau modele="M1" libelle="Pluie attendue" valeur={fiche.pluie?.pluie_prevue_mm == null ? 'non disponible' : `${mm(fiche.pluie.pluie_prevue_mm)}${fiche.ecart === null ? '' : ` (${nombre(Math.round(fiche.ecart) + 0, { unite: '%', signe: true })})`}`}>
                 {fiche.pluie && fiche.pluie.pluie_basse_mm !== null && fiche.pluie.pluie_haute_mm !== null && <>Entre {nombre(fiche.pluie.pluie_basse_mm)} et {mm(fiche.pluie.pluie_haute_mm)}, 8 chances sur 10. Normale : {mm(fiche.pluie.pluie_normale_mm)}.</>}
               </Morceau>
-              <Morceau modele="M3" libelle="Risque pour la récolte" reserve={fiche.recolte?.alerte_fiable ? "prévision de l'année" : 'fiabilité faible : risque habituel, vu fin mai'} valeur={fiche.recolte ? pct(fiche.recolte.proba_chute_pct) : 'non disponible'}>
+              <Morceau modele="M3" libelle="Risque pour la récolte" reserve={fiche.recolte?.alerte_fiable ? "prévision de l'année" : 'pas de prévision : risque d’une année ordinaire'} valeur={fiche.recolte ? pct(fiche.recolte.proba_chute_pct) : 'non disponible'}>
                 {fiche.recolte && <>{libelle(fiche.recolte.culture)}{cultureM3 ? '' : ', la culture la plus exposée'}. Habituel : {pct(fiche.recolte.proba_chute_reference_pct)}.<span className="mt-1.5 block"><MarquesRendement ligne={fiche.recolte} quoi="alerte" /></span></>}
               </Morceau>
             </dl>

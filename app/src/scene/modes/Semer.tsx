@@ -106,7 +106,7 @@ export default function Semer({ cadre, publier }: PropsMode) {
   const dep = departement?.departement ?? ''
 
   const m = conseillee?.meilleur
-  const cycleTxt = m?.option ? ` en cycle ${cycleDit(m.option)}` : ''
+  const cycleTxt = m?.option ? `, variété ${cycleDit(m.option)}` : ''
   const pourquoi = m ? raison(m) : ''
   const titre = !choix || !conseillee ? `À ${dep}` : aucune && conseillee === cultures[0]
     ? `À ${dep}, aucune culture adaptée : la moins risquée, ${laCulture(conseillee.culture)}${cycleTxt}`
@@ -116,19 +116,19 @@ export default function Semer({ cadre, publier }: PropsMode) {
           : `À ${dep}, ${laCulture(conseillee.culture)} : niveau non disponible`
   const phrase = !choix ? undefined : [
     conseillee?.meilleur ? aucune && conseillee === cultures[0]
-      ? `La moins risquée : ${laCulture(conseillee.culture)}, cycle ${cycleDit(conseillee.meilleur.option)}${conseillee.meilleur.niveau_adequation ? ` (${NIVEAUX[conseillee.meilleur.niveau_adequation].libelle.toLowerCase()})` : ''}.`
-      : `${libelle(conseillee.culture)}, cycle ${cycleDit(conseillee.meilleur.option)} : la saison des pluies couvre tout le cycle ${anneesSur5(conseillee.meilleur.proba_cycle_couvert_pct)}.` : null,
+      ? `La moins risquée : ${laCulture(conseillee.culture)}, variété ${cycleDit(conseillee.meilleur.option)}${conseillee.meilleur.niveau_adequation ? ` (${NIVEAUX[conseillee.meilleur.niveau_adequation].libelle.toLowerCase()})` : ''}.`
+      : `${libelle(conseillee.culture)}, variété ${cycleDit(conseillee.meilleur.option)} : la pluie dure jusqu’à la récolte ${anneesSur5(conseillee.meilleur.proba_cycle_couvert_pct)}.` : null,
   ].filter(Boolean).join(' ') || undefined
   const resume = !departement ? 'Choisissez un département' : !choix ? departement.departement : aucune && conseillee && conseillee === cultures[0]
     ? `Aucune culture sûre · ${libelle(conseillee.culture)}`
-    : conseillee ? `${libelle(conseillee.culture)}${m?.option ? `, cycle ${cycleDit(m.option)}` : ''}${m?.niveau_adequation ? ` : ${NIVEAUX[m.niveau_adequation].libelle.toLowerCase()}` : ''}` : departement.departement
+    : conseillee ? `${libelle(conseillee.culture)}${m?.option ? `, variété ${cycleDit(m.option)}` : ''}${m?.niveau_adequation ? ` : ${NIVEAUX[m.niveau_adequation].libelle.toLowerCase()}` : ''}` : departement.departement
 
   // Le bandeau de saison, tiré de la carte des opportunités (jaune : saison courte, vert : longue, bleu : contre-saison)
   const saison: LigneS[] = opportunite ? ([
-    opportunite.couleur_fond === 'jaune' && { couleur: 'var(--color-soleil-500)', texte: opportunite.cycle_max_conseille_j !== null ? `Saison courte : un cycle de ${nombre(opportunite.cycle_max_conseille_j)} jours au plus.` : 'Saison courte : choisissez les variétés les plus précoces.' },
-    opportunite.couleur_fond === 'vert' && { couleur: 'var(--color-vert-500)', texte: 'Saison longue : une culture lente arrive au bout 4 années sur 5.' },
+    opportunite.couleur_fond === 'jaune' && { couleur: 'var(--color-soleil-500)', texte: opportunite.cycle_max_conseille_j !== null ? `Saison courte : choisissez une variété récoltée en ${nombre(opportunite.cycle_max_conseille_j)} jours au plus.` : 'Saison courte : choisissez les variétés les plus rapides.' },
+    opportunite.couleur_fond === 'vert' && { couleur: 'var(--color-vert-500)', texte: 'Saison longue : une variété lente arrive à la récolte 4 années sur 5.' },
     opportunite.varietes_conseillees && { couleur: 'var(--color-brume)', texte: `Variétés : ${varietesLisibles(opportunite.varietes_conseillees)}.` },
-    opportunite.couche_eau && { couleur: 'var(--color-ciel-vif)', texte: `Contre-saison possible : ${opportunite.conseil_agriculteur}`, lien: 'Contre-saison possible', suite: ` : ${opportunite.conseil_agriculteur}` },
+    opportunite.couche_eau && { couleur: 'var(--color-ciel-vif)', texte: `Culture en saison sèche possible : ${opportunite.conseil_agriculteur}`, lien: 'Culture en saison sèche possible', suite: ` : ${opportunite.conseil_agriculteur}` },
     opportunite.categorie_eau === 'non évaluée' && { couleur: 'var(--color-brume)', texte: 'Saison sèche : les informations sur l’eau arrivent bientôt.' },
   ] as (LigneS | false | '' | null)[]).filter((x): x is LigneS => Boolean(x)) : []
 
@@ -153,7 +153,7 @@ export default function Semer({ cadre, publier }: PropsMode) {
     return {
       etat: ETAT_NIVEAU[niveau] ?? 'info',
       texte: `${libelle(c)}${cycle} : **${NIVEAUX[niveau].libelle.toLowerCase()}**${r ? `, ${r}` : ''}`,
-      ...(niveau === 'irrigation requise' ? { lien: { libelle: 'Contre-saison', mode: 'contreSaison' as const } } : {}),
+      ...(niveau === 'irrigation requise' ? { lien: { libelle: 'Saison sèche', mode: 'contreSaison' as const } } : {}),
     }
   })
   const titreFiche = !departement ? 'Choisissez un département' : titre
@@ -191,7 +191,7 @@ export default function Semer({ cadre, publier }: PropsMode) {
       infobulle: (c) => {
         const t = lignes.get(c)
         const nom = cadre.ref.departements.find((d) => d.code_departement === c)?.departement ?? c
-        return { titre: nom, lignes: t ? [`${libelle(culture ?? '')} : ${t.meilleur_niveau_adequation ?? 'non évaluée'}`, `Cycle couvert (moyen) : ${pct(t.proba_cycle_couvert_moyen_pct)}`] : ['Pas de superficie de référence pour cette culture'] }
+        return { titre: nom, lignes: t ? [`${libelle(culture ?? '')} : ${t.meilleur_niveau_adequation ?? 'non évaluée'}`, `Réussite (variété moyenne) : ${pct(t.proba_cycle_couvert_moyen_pct)}`] : ['Pas de superficie de référence pour cette culture'] }
       },
     }
   }, [territoires, culture, code, cadre, aEcouter, aEcouterWo, resume])
@@ -225,7 +225,7 @@ export default function Semer({ cadre, publier }: PropsMode) {
 
           <LigneFiabilite parties={['Saisons des pluies des 30 dernières années du département', 'niveaux indicatifs, à valider avec les conseillers agricoles']} />
 
-          <Groupe titre="Cultures et cycles" complement="touchez une culture">
+          <Groupe titre="Cultures et variétés" complement="touchez une culture">
             {!choix && <Squelette lignes={6} />}
             <ul className="-mx-2">
               {cultures.map(({ culture: c, cycles, meilleur, varietes }) => {
@@ -242,7 +242,7 @@ export default function Semer({ cadre, publier }: PropsMode) {
                       <div className="maj space-y-2 px-2 pt-1 pb-3">
                         {cycles.map((o) => (
                           <div key={o.option} className="grid grid-cols-[6.5rem_1fr_7.75rem] items-center gap-2.5 text-xs text-white/65"
-                            role="img" aria-label={`Cycle ${cycleDit(o.option)}${o.cycle_jours ? `, ${o.cycle_jours} jours` : ''} : la saison couvre le cycle ${pct(o.proba_cycle_couvert_pct)} des années`}>
+                            role="img" aria-label={`Variété ${cycleDit(o.option)}${o.cycle_jours ? `, ${o.cycle_jours} jours` : ''} : la pluie dure jusqu’à la récolte ${pct(o.proba_cycle_couvert_pct)} des années`}>
                             <span>{libelle(o.option)}{o.cycle_jours ? ` · ${o.cycle_jours} j` : ''}</span>
                             <Barre part={o.proba_cycle_couvert_pct} couleur={o.niveau_adequation ? NIVEAUX[o.niveau_adequation].couleur : NON_DISPONIBLE} />
                             <span className="text-right font-medium text-white tabular-nums">{anneesSur5(o.proba_cycle_couvert_pct)}</span>
@@ -263,18 +263,18 @@ export default function Semer({ cadre, publier }: PropsMode) {
           {(choisie || opportunite) && (
             <>
               {choisie && (
-                <Groupe titre={`${libelle(choisie.culture)} · part des années où la saison couvre le cycle`}>
+                <Groupe titre={`${libelle(choisie.culture)} · années où la pluie dure jusqu’à la récolte`}>
                   <Lignes>
-                    {choisie.cycles.map((o) => <Ligne key={o.option} libelle={`Cycle ${cycleDit(o.option)}${o.cycle_jours ? ` (${o.cycle_jours} j)` : ''}`} valeur={pct(o.proba_cycle_couvert_pct)} detail={o.niveau_adequation ?? undefined} />)}
+                    {choisie.cycles.map((o) => <Ligne key={o.option} libelle={`Variété ${cycleDit(o.option)}${o.cycle_jours ? ` (${o.cycle_jours} j)` : ''}`} valeur={pct(o.proba_cycle_couvert_pct)} detail={o.niveau_adequation ?? undefined} />)}
                   </Lignes>
                 </Groupe>
               )}
               {opportunite && (
                 <Groupe titre="La saison des pluies du département">
                   <Lignes>
-                    <Ligne libelle="Durée atteinte 4 années sur 5" valeur={nombre(opportunite.duree_saison_courte_j, { unite: 'jours' })} />
+                    <Ligne libelle="Durée de la saison des pluies, 4 années sur 5" valeur={nombre(opportunite.duree_saison_courte_j, { unite: 'jours' })} />
                     <Ligne libelle="Durée moyenne" valeur={nombre(opportunite.duree_saison_moyenne_j, { unite: 'jours' })} />
-                    <Ligne libelle="Plus long cycle conseillé" valeur={nombre(opportunite.cycle_max_conseille_j, { unite: 'jours' })} />
+                    <Ligne libelle="Variété la plus lente conseillée" valeur={nombre(opportunite.cycle_max_conseille_j, { unite: 'jours' })} />
                     <Ligne libelle="Pluie normale" valeur={nombre(opportunite.pluie_saison_normale_mm, { unite: 'mm' })} detail="1991-2020" />
                     <Ligne libelle="Eau en saison sèche" valeur={libelle(opportunite.categorie_eau)} />
                   </Lignes>
@@ -284,7 +284,7 @@ export default function Semer({ cadre, publier }: PropsMode) {
           )}
 
           <MethodeModele cibles={[{ modele: 'M3', moment: 'FIN_MAI', volet: 'rendement' }]} avertissements={rendements?.avertissements}>
-            <p>« 4 années sur 5 » arrondit la part des années (1991-2020) où la saison des pluies couvre tout le cycle ; le pourcentage exact est dans le détail. Comparez les cycles sur cette part, pas sur le niveau.</p>
+            <p>« 4 années sur 5 » arrondit la part des années (1991-2020) où la pluie dure jusqu’à la récolte ; le pourcentage exact est dans le détail. Comparez les variétés sur cette part, pas sur le niveau.</p>
             <p>Niveaux indicatifs, à valider avec les conseillers agricoles. Le mil apparaît « déconseillé » dans le nord alors qu’on l’y cultive : ce calcul est en cours de correction.</p>
             <p>Saison courte ou longue, contre-saison : carte des opportunités (seuil de 110 jours, à valider avec l'ANCAR).</p>
             <p>Récolte attendue : fourchette de la récolte par hectare, 8 chances sur 10, vue fin mai. Sauf mention « prévision de l'année », c'est la récolte habituelle du département, pas une prévision. Disponible pour l'arachide, le mil, le sorgho, le niébé et le maïs.</p>

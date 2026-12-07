@@ -30,15 +30,15 @@ const TITRES: Record<CategorieEau, string> = {
   'eau de surface peu exploitée': 'Oui : de l’eau reste disponible près de vos terres en saison sèche',
   'nappe accessible': 'Oui, avec un puits ou un petit forage',
   'eau de surface déjà exploitée': 'L’eau est déjà très utilisée ici : la place est limitée',
-  "pas d'eau mobilisable identifiée": 'Pas d’eau repérée pour la contre-saison ici',
-  'non évaluée': 'Données sur l’eau en cours d’intégration',
+  "pas d'eau mobilisable identifiée": 'Pas d’eau repérée ici pour cultiver en saison sèche',
+  'non évaluée': 'Informations sur l’eau bientôt disponibles',
 }
 const RESUMES: Record<CategorieEau, string> = {
   'eau de surface peu exploitée': 'Oui, eau de surface libre',
   'nappe accessible': 'Oui, par forage',
   'eau de surface déjà exploitée': 'Eau déjà très utilisée',
   "pas d'eau mobilisable identifiée": 'Pas d’eau repérée',
-  'non évaluée': 'Données eau en cours',
+  'non évaluée': 'Bientôt disponible',
 }
 const OUI: CategorieEau[] = ['eau de surface peu exploitée', 'nappe accessible']
 const VERIFIER = 'Avant d’investir, vérifiez sur place le foncier, le sel du sol et l’accès à l’eau.'
@@ -75,7 +75,7 @@ export default function ContreSaison({ cadre, publier }: PropsMode) {
   }
   const actions: Action[] = !opportunite ? [] : oui ? [
     ...(irriguees.length ? [{
-      texte: <>Cultures possibles en contre-saison : {irriguees.map((c, i) => <Fragment key={c}>{i > 0 && ', '}<Lien compact onClick={() => semerSurface(c)}>{libelle(c)}</Lien></Fragment>)}.</>,
+      texte: <>Cultures possibles en saison sèche : {irriguees.map((c, i) => <Fragment key={c}>{i > 0 && ', '}<Lien compact onClick={() => semerSurface(c)}>{libelle(c)}</Lien></Fragment>)}.</>,
     }] : []),
     ...(eauCible ? [{ texte: eauCible }] : []),
     { texte: VERIFIER },
@@ -163,32 +163,32 @@ export default function ContreSaison({ cadre, publier }: PropsMode) {
           {o && categorie === 'nappe accessible' && (
             <>
               <Cles>
-                <Cle valeur={o.profondeur_classe_dominante ?? '—'} libelle="profondeur de la nappe" teinte={COULEURS.bleu} />
+                <Cle valeur={o.profondeur_classe_dominante ?? '—'} libelle="profondeur de l’eau sous terre" teinte={COULEURS.bleu} />
                 <Cle valeur={o.productivite_classe_dominante ?? '—'} libelle="débit attendu d’un forage" />
-                <Cle valeur={nombre(o.part_nappe_accessible_pct)} unite="%" libelle="du département où la nappe est accessible" />
+                <Cle valeur={nombre(o.part_nappe_accessible_pct)} unite="%" libelle="du département où l’eau sous terre est accessible" />
               </Cles>
               <p className="mt-3 text-xs leading-relaxed text-white/70">{FORAGE}</p>
             </>
           )}
 
-          <LigneFiabilite parties={['Repérage indicatif, pas une étude de faisabilité', 'sources JRC, BGS, FAO']} />
+          <LigneFiabilite parties={['Repérage indicatif, à vérifier sur place', 'sources JRC, BGS, FAO']} />
 
           {o && categorie !== 'non évaluée' && (
             <>
               <Groupe titre="L’eau du département en saison sèche">
                 <Lignes>
-                  <Ligne libelle="Eau permanente (10 mois sur 12)" valeur={nombre(o.surface_eau_permanente_ha, { unite: 'ha' })} detail="JRC" />
+                  <Ligne libelle="Eau présente toute l’année (10 mois sur 12)" valeur={nombre(o.surface_eau_permanente_ha, { unite: 'ha' })} detail="JRC" />
                   <Ligne libelle="Terres cultivables à moins de 2 km" valeur={nombre(o.surface_proche_eau_cultivable_ha, { unite: 'ha' })} />
-                  <Ligne libelle="Dont nues en saison sèche" valeur={nombre(o.surface_proche_eau_inexploitee_ha, { unite: 'ha' })} />
+                  <Ligne libelle="Dont non cultivées en saison sèche" valeur={nombre(o.surface_proche_eau_inexploitee_ha, { unite: 'ha' })} />
                   <Ligne libelle="Déjà cultivées en saison sèche" valeur={pct(o.part_proche_eau_exploitee_pct)} detail="MODIS" />
-                  <Ligne libelle="Profondeur de la nappe" valeur={o.profondeur_classe_dominante ?? 'non disponible'} detail="BGS" />
+                  <Ligne libelle="Profondeur de l’eau sous terre" valeur={o.profondeur_classe_dominante ?? 'non disponible'} detail="BGS" />
                   <Ligne libelle="Débit attendu d’un forage" valeur={o.productivite_classe_dominante ?? 'non disponible'} detail="BGS" />
-                  <Ligne libelle="Nappe accessible (25 m, 1 L/s)" valeur={pct(o.part_nappe_accessible_pct)} detail="du département" />
+                  <Ligne libelle="Eau sous terre accessible (25 m, 1 L/s)" valeur={pct(o.part_nappe_accessible_pct)} detail="du département" />
                   <Ligne libelle="Surface équipée pour l’irrigation" valeur={nombre(o.surface_equipee_irrigation_ha, { unite: 'ha' })} detail="FAO, vers 2005" />
                 </Lignes>
               </Groupe>
               {irriguees.length > 0 && (
-                <Groupe titre="Eau d’irrigation pour 1 ha · estimation, non mesurée">
+                <Groupe titre="Eau pour arroser 1 ha · estimation">
                   <Lignes>
                     {irriguees.map((c) => {
                       const v = volumes.get(c) ?? null

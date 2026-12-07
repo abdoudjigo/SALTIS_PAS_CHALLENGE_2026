@@ -293,9 +293,9 @@ export default function Scene() {
       {/* Marque et profil */}
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-3 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-4 md:pt-4">
         <div className="verre-scene pointer-events-auto flex min-w-0 items-center gap-2.5 rounded-xl py-1 pr-1 pl-1.5 md:gap-3">
-          <img src="/favicon.svg" alt="" className="size-9 shrink-0 rounded-lg" />
+          <img src="/favicon.svg" alt="" className="size-9 shrink-0 rounded-lg max-[399px]:hidden" />
           <div className="min-w-0 leading-tight">
-            <p className="font-titre text-md font-semibold whitespace-nowrap text-white">Assaman & Suuf</p>
+            <p className="font-titre text-md font-semibold truncate text-white max-[399px]:text-sm">Assaman & Suuf</p>
             <p className="truncate text-2xs text-white/60">{profil}
               {config.donneesDemo && <span className="ml-1.5 rounded-full border border-white/20 px-1.5 whitespace-nowrap text-white/70" title="Données de démonstration synthétiques : elles illustrent la plateforme et ne servent pas à décider.">Démo · données synthétiques</span>}
             </p>
@@ -305,9 +305,9 @@ export default function Scene() {
             <LogOut className="size-4" />
           </button>
         </div>
-        {/* Téléphone : avis (ONG) et mascottes vocales en haut à droite, toujours visibles. Ordinateur : avis au milieu */}
+        {/* Téléphone : avis et mascottes vocales en haut à droite, toujours visibles. Ordinateur : avis au milieu */}
         <div className="pointer-events-auto flex shrink-0 items-center gap-2">
-          {user && user.role !== 'PRODUCTEUR' && <div className="md:absolute md:top-4 md:left-1/2 md:-translate-x-1/2"><AvisOng annee={cadre?.annee ?? null} etape={actif.titre} /></div>}
+          {user && <div className="md:absolute md:top-4 md:left-1/2 md:-translate-x-1/2"><AvisOng public={profilAccueil === 'organisation' ? 'ong' : 'agri'} annee={cadre?.annee ?? null} etape={actif.titre} /></div>}
           {!large && (profilAccueil === 'organisation'
             ? <GuideOng compact actif={actif.id} titre={actif.titre} resume={ecranSortie === actif.id ? sortie.aEcouter : undefined} />
             : <GuidesAgri compact actif={actif.id} titre={actif.titre} fr={ecranSortie === actif.id ? sortie.aEcouter : undefined} wo={ecranSortie === actif.id ? sortie.aEcouterWo : undefined} />)}
