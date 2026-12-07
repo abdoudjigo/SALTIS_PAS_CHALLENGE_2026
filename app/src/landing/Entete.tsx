@@ -69,7 +69,7 @@ export function Entete({ chapitres, actif, onEntrer }: { chapitres: Chapitre[]; 
       <div className={clsx('ile pointer-events-auto relative flex items-center overflow-hidden rounded-full', serree ? 'ile-serree gap-1 py-1.5 pr-1.5 pl-2' : 'gap-2 py-2 pr-2 pl-3 sm:gap-4 sm:pl-4')}>
         <Link to="/" className="flex min-h-10 min-w-10 shrink-0 items-center gap-2.5" aria-label="Assaman & Suuf, accueil">
           <img src="/favicon.svg" alt="" className="size-8 rounded-[10px]" />
-          <span className={clsx('font-titre text-lg font-semibold whitespace-nowrap text-white transition-all duration-500 max-[359px]:hidden', serree ? 'max-w-0 opacity-0 lg:max-w-40 lg:opacity-100' : 'max-w-40')}>
+          <span className={clsx('font-titre text-lg font-semibold whitespace-nowrap text-white transition-all duration-500 max-[379px]:hidden', serree ? 'max-w-0 opacity-0 lg:max-w-40 lg:opacity-100' : 'max-w-40')}>
             Assaman & Suuf
           </span>
         </Link>

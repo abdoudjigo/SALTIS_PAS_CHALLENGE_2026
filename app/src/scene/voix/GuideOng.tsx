@@ -106,13 +106,17 @@ function Guide({ langue, cleIntro, intro: texteIntro, explication, resume, actif
   )
   const badge = <span className={clsx('absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full px-1.5 text-[0.6rem] leading-4 font-bold tracking-wide', langue === 'fr' ? 'bg-pluie-500 text-white' : 'bg-soleil-500 text-encre-nuit')}>{langue === 'fr' ? 'FR' : 'WLF'}</span>
 
+  // Téléphone : une pastille ronde de 44 px en haut à droite (FR / WLF dessous), toujours visible
   if (compact)
     return (
-      <button type="button" onClick={() => void appuyer()} disabled={!pret && !parle} aria-label={libelle} title={echec ? 'La voix wolof ne répond pas pour le moment.' : libelle}
-        className={clsx('verre-scene relative inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg py-1 pr-3.5 pl-1.5 text-sm font-medium text-white disabled:opacity-40', parle && 'ecoute-en-cours')}>
-        <span className="relative size-8 overflow-hidden rounded-full"><Tete />{voile}</span>
-        {nom}{pastille}
-      </button>
+      <span className="relative shrink-0">
+        <button type="button" onClick={() => void appuyer()} disabled={!pret && !parle} aria-label={libelle} aria-pressed={parle} title={echec ? 'La voix wolof ne répond pas pour le moment.' : libelle}
+          className={clsx('verre-scene relative grid size-11 place-items-center rounded-full p-0.5 disabled:opacity-40', parle && 'ecoute-en-cours')}>
+          <span className="relative size-full overflow-hidden rounded-full"><Tete />{voile}</span>
+          {badge}{pastille}
+        </button>
+        {echec && <span role="status" className="verre-scene absolute top-[calc(100%+0.5rem)] right-0 z-10 w-56 rounded-lg px-3.5 py-2.5 text-xs text-white/85">La voix wolof ne répond pas pour le moment. Réessayez dans un instant.</span>}
+      </span>
     )
 
   return (

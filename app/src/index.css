@@ -325,3 +325,16 @@
 .tdb-appel { animation: tdb-pulse 1.2s ease-in-out 3, tdb-rappel 8s ease-in-out 3.6s infinite; }
 .tdb-une { animation: tdb-pulse 1.2s ease-in-out 1; }
 @media (prefers-reduced-motion: reduce) { .tdb-appel, .tdb-une { animation: none; } }
+
+/* --- Téléphone : sensations d'application ------------------------------------------------------ */
+/* Fiche d'une zone (accueil) : une feuille qui monte du bas ; sur ordinateur, la bulle au-dessus des zones */
+.fiche-zone { animation: feuille-monte 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; box-shadow: 0 -18px 48px -18px rgb(29 42 34 / 0.38); }
+@keyframes feuille-monte { from { translate: 0 100%; } to { translate: 0 0; } }
+@media (min-width: 1024px) { .fiche-zone { animation: surgir var(--duree-2) var(--courbe) both; box-shadow: none; } }
+/* Écran tactile : pas de flash gris au toucher, pas d'attente du double-tap, un léger enfoncement sous le doigt */
+@media (hover: none) {
+  html { -webkit-tap-highlight-color: transparent; }
+  a, button, select, label { touch-action: manipulation; }
+  button:not(:disabled):active, a[href]:active { transform: scale(0.97); }
+}
+@media (prefers-reduced-motion: reduce) { .fiche-zone { animation: none; } button:active, a:active { transform: none; } }
