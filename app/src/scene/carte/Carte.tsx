@@ -435,13 +435,17 @@ export default function Carte({ vue, contours, contoursZones, departements, depa
     if (!carte || !prete) return
     const c = JSON.parse(cleCamera) as Camera
     const padding = { top: 0, right: 0, bottom: 0, left: 0, ...c.marge }
+    // Téléphone (portrait) : le cadrage incliné de Mapbox est très prudent (le Sénégal finissait petit au milieu du
+    // globe). On cadre vu de dessus, ce qui remplit la largeur, puis on incline modérément (45° au plus)
+    const telephone = carte.getContainer().clientWidth < 768
+    const inclinaison = telephone ? Math.min(c.inclinaison ?? 0, 45) : (c.inclinaison ?? 0)
     const cible = c.emprise
-      ? carte.cameraForBounds(c.emprise, { padding, pitch: c.inclinaison ?? 0, bearing: c.cap ?? 0 })
+      ? carte.cameraForBounds(c.emprise, { padding, pitch: telephone ? 0 : inclinaison, bearing: c.cap ?? 0 })
       : { center: c.centre, zoom: c.zoom }
     if (!cible) return
     // Vue inclinée : le cadrage calculé est prudent, on se rapproche un peu
-    if (c.emprise && (c.inclinaison ?? 0) > 40 && typeof cible.zoom === 'number' && carte.getContainer().clientWidth >= 768) cible.zoom += 0.3
-    const options = { ...cible, pitch: c.inclinaison ?? 0, bearing: c.cap ?? 0, padding }
+    if (c.emprise && !telephone && inclinaison > 40 && typeof cible.zoom === 'number') cible.zoom += 0.3
+    const options = { ...cible, pitch: inclinaison, bearing: c.cap ?? 0, padding }
     // La toute première position est déjà celle de la création : pas de vol
     if (premiere.current && !c.emprise && !departRef.current) {
       premiere.current = false

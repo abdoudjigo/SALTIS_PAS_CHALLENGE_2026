@@ -5,7 +5,7 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import {
   ArcElement, BarElement, CategoryScale, Chart as ChartJS, Filler, Legend, LinearScale, LineElement, PointElement, Tooltip, type ChartOptions, type ChartType, type Plugin, type ScriptableContext,
 } from 'chart.js'
-import { ArrowLeft, CloudRain, FileDown, Info, LandPlot, Loader2, RotateCcw, Sprout, Wheat, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, CloudRain, FileDown, Info, LandPlot, Loader2, RotateCcw, SlidersHorizontal, Sprout, Wheat, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Bar, Doughnut, Line } from 'react-chartjs-2'
 import { Link, useSearchParams } from 'react-router'
@@ -147,15 +147,15 @@ function Tuile({ titre, valeur, phrase, icone: Icone, teinte, fond, tendance }: 
   const [chiffre, unite] = decouper(valeur)
   const vide = valeur === NON_DISPONIBLE
   return (
-    <article className="flex flex-col rounded-2xl border border-trait bg-carte p-5 shadow-[0_1px_2px_rgb(29_42_34/0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-16px_rgb(29_42_34/0.35)]">
-      <div className="flex items-center gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl" style={{ background: fond, color: teinte }}><Icone className="size-5" aria-hidden /></span>
-        <h3 className="text-md font-medium text-encre-douce">{titre}</h3>
+    <article className="flex min-w-0 flex-col rounded-2xl border border-trait bg-carte p-4 shadow-[0_1px_2px_rgb(29_42_34/0.04)] transition sm:p-5 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-16px_rgb(29_42_34/0.35)]">
+      <div className="flex items-center gap-2.5 sm:gap-3">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg sm:size-10 sm:rounded-xl" style={{ background: fond, color: teinte }}><Icone className="size-4 sm:size-5" aria-hidden /></span>
+        <h3 className="text-sm leading-tight font-medium text-encre-douce sm:text-md">{titre}</h3>
       </div>
-      <p className={`mt-4 font-titre leading-none font-semibold tracking-tight text-encre tabular-nums ${vide ? 'text-xl text-encre-douce!' : 'text-[2.25rem]'}`}>
-        {chiffre}{unite && <span className="ml-1.5 font-sans text-base font-medium text-encre-douce">{unite}</span>}
+      <p className={`mt-4 font-titre leading-none font-semibold tracking-tight text-encre tabular-nums ${vide ? 'text-base text-encre-douce! sm:text-xl' : 'text-[1.6rem] sm:text-[2.25rem]'}`}>
+        {chiffre}{unite && <span className="ml-1 font-sans text-sm font-medium text-encre-douce sm:ml-1.5 sm:text-base">{unite}</span>}
       </p>
-      <div className="mt-3 flex flex-1 items-start gap-2 text-sm leading-relaxed text-encre-douce">
+      <div className="mt-3 flex flex-1 flex-col items-start gap-1.5 text-xs leading-relaxed text-encre-douce sm:flex-row sm:gap-2 sm:text-sm">
         {tendance !== undefined && tendance !== null && Number.isFinite(tendance) && (
           <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${tendance >= 0 ? 'bg-vert-50 text-vert-700' : 'bg-alerte-100 text-alerte-700'}`}>
             {tendance >= 0 ? '↑' : '↓'} {nd(Math.abs(tendance), '%')}
@@ -172,7 +172,7 @@ function Panneau({ titre, sousTitre, source, children, className = '' }: { titre
     <section className={`flex flex-col rounded-2xl border border-trait bg-carte p-5 shadow-[0_1px_2px_rgb(29_42_34/0.04)] sm:p-6 ${className}`}>
       <h2 className="font-titre text-xl font-semibold text-encre">{titre}</h2>
       <p className="mt-1 text-sm leading-relaxed text-encre-douce">{sousTitre}</p>
-      <div className="relative mt-5 mb-4 h-80 shrink-0">{children}</div>
+      <div className="relative mt-5 mb-4 h-72 shrink-0 sm:h-80">{children}</div>
       <p className="mt-auto flex gap-1.5 border-t border-trait pt-3 text-2xs text-encre-douce"><Info className="mt-0.5 size-3 shrink-0" aria-hidden />{source}</p>
     </section>
   )
@@ -209,6 +209,16 @@ export default function Climat45() {
   const filtres = useMemo(() => brut && { ...brut, zones: brut.zones.map((z) => ({ ...z, nom: nomLieu(z.nom) })) }, [brut])
   const gPluie = useRef<ChartJS<'bar'>>(null), gRendement = useRef<ChartJS<'line'>>(null), gCultures = useRef<ChartJS<'doughnut'>>(null), gTop = useRef<ChartJS<'bar'>>(null)
   const [enCours, setEnCours] = useState(false)
+  // Téléphone : les filtres s'ouvrent dans un panneau qui monte du bas (la bande entière prenait un tiers de l'écran)
+  const [panneau, setPanneau] = useState(false)
+  useEffect(() => {
+    if (!panneau) return
+    const avant = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const echap = (e: KeyboardEvent) => e.key === 'Escape' && setPanneau(false)
+    window.addEventListener('keydown', echap)
+    return () => { document.body.style.overflow = avant; window.removeEventListener('keydown', echap) }
+  }, [panneau])
 
   // ---- Filtres (dans l'URL : vue partageable)
   const derniereObs = Math.min(filtres?.annees[filtres.annees.length - 1] ?? 2024, 2025)
@@ -358,6 +368,34 @@ export default function Climat45() {
     }
   }
 
+  // Les mêmes champs de filtre dans la bande (tablette, ordinateur) et dans le panneau du téléphone
+  const champs = (
+    <>
+      <Choix libelle="Année" valeur={String(annee)} changer={(v) => changer('annee', v)}>
+        {[...ANNEES].reverse().map((a) => <option key={a} value={a}>{a}</option>)}
+      </Choix>
+      <Choix libelle="Région" valeur={region?.code ?? ''} changer={(v) => changer('region', v, ['zone'])}>
+        <option value="">Tout le Sénégal</option>
+        {regions.map((r) => <option key={r.code} value={r.code}>{r.nom}</option>)}
+      </Choix>
+      <Choix libelle="Département" valeur={departement?.code ?? ''} changer={(v) => changer('zone', v)}>
+        <option value="">{region ? 'Toute la région' : 'Tous'}</option>
+        {departements.map((d) => <option key={d.code} value={d.code}>{d.nom}</option>)}
+      </Choix>
+      <Choix libelle="Catégorie" valeur={categorie} changer={(v) => changer('categorie', v, ['culture'])}>
+        <option value="">Toutes</option>
+        {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}
+      </Choix>
+      <Choix libelle="Culture" valeur={culture ? codeCulture(culture.culture) : ''} changer={(v) => changer('culture', v)}>
+        {cultures.map((c) => <option key={c.culture} value={codeCulture(c.culture)}>{nomCulture(c.culture)}</option>)}
+      </Choix>
+      <button type="button" onClick={() => setParams(new URLSearchParams(), { replace: true })} title="Revenir aux filtres par défaut"
+        className="col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-trait bg-carte px-4 text-sm font-medium text-encre-douce transition hover:border-vert-500/60 hover:text-vert-700 md:col-span-1">
+        <RotateCcw className="size-4" aria-hidden />Réinitialiser
+      </button>
+    </>
+  )
+
   return (
     <div className="min-h-dvh bg-sol font-sans text-encre">
       {/* En-tête, aux couleurs du site */}
@@ -371,13 +409,13 @@ export default function Climat45() {
           <span className="font-titre text-lg font-semibold max-sm:sr-only"><span className="text-pluie-500">Assaman</span> & <span className="text-terre-500">Suuf</span></span>
           <button type="button" onClick={exporter} disabled={enCours || !filtres}
             className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-xl bg-vert-700 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-vert-900 disabled:opacity-50">
-            {enCours ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <FileDown className="size-4" aria-hidden />}{enCours ? 'Préparation…' : 'Télécharger le rapport PDF'}
+            {enCours ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <FileDown className="size-4" aria-hidden />}{enCours ? 'Préparation…' : <><span className="sm:hidden">Rapport PDF</span><span className="max-sm:hidden">Télécharger le rapport PDF</span></>}
           </button>
         </div>
       </header>
 
       {/* Titre */}
-      <div className="mx-auto max-w-[88rem] px-4 pt-10 pb-6 sm:px-8 sm:pt-12">
+      <div className="mx-auto max-w-[88rem] px-4 pt-6 pb-5 sm:px-8 sm:pt-12 sm:pb-6">
         <p className="flex items-center gap-3 text-xs font-semibold tracking-[0.18em] text-vert-700 uppercase">
           <span className="h-px w-8 bg-vert-500/60" aria-hidden />Tableau de bord · données réelles 1981-2025
         </p>
@@ -388,36 +426,35 @@ export default function Climat45() {
         {filtresQ.isError && <p role="alert" className="mt-4 rounded-xl bg-alerte-100 px-4 py-3 text-sm text-alerte-700">{filtresQ.error.message}</p>}
       </div>
 
-      {/* Bande de filtres */}
-      <div className="sticky top-0 z-30 border-y border-trait bg-sol/90 backdrop-blur-md" role="region" aria-label="Filtres">
-        <div className="mx-auto grid max-w-[88rem] grid-cols-2 items-end gap-3 px-4 py-3.5 sm:px-8 md:grid-cols-3 lg:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
-          <Choix libelle="Année" valeur={String(annee)} changer={(v) => changer('annee', v)}>
-            {[...ANNEES].reverse().map((a) => <option key={a} value={a}>{a}</option>)}
-          </Choix>
-          <Choix libelle="Région" valeur={region?.code ?? ''} changer={(v) => changer('region', v, ['zone'])}>
-            <option value="">Tout le Sénégal</option>
-            {regions.map((r) => <option key={r.code} value={r.code}>{r.nom}</option>)}
-          </Choix>
-          <Choix libelle="Département" valeur={departement?.code ?? ''} changer={(v) => changer('zone', v)}>
-            <option value="">{region ? 'Toute la région' : 'Tous'}</option>
-            {departements.map((d) => <option key={d.code} value={d.code}>{d.nom}</option>)}
-          </Choix>
-          <Choix libelle="Catégorie" valeur={categorie} changer={(v) => changer('categorie', v, ['culture'])}>
-            <option value="">Toutes</option>
-            {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}
-          </Choix>
-          <Choix libelle="Culture" valeur={culture ? codeCulture(culture.culture) : ''} changer={(v) => changer('culture', v)}>
-            {cultures.map((c) => <option key={c.culture} value={codeCulture(c.culture)}>{nomCulture(c.culture)}</option>)}
-          </Choix>
-          <button type="button" onClick={() => setParams(new URLSearchParams(), { replace: true })} title="Revenir aux filtres par défaut"
-            className="col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-trait bg-carte px-4 text-sm font-medium text-encre-douce transition hover:border-vert-500/60 hover:text-vert-700 md:col-span-1">
-            <RotateCcw className="size-4" aria-hidden />Réinitialiser
-          </button>
-        </div>
+      {/* Filtres : les mêmes champs dans la bande (tablette, ordinateur) et dans le panneau du téléphone */}
+      <div className="sticky top-0 z-30 hidden border-y border-trait bg-sol/90 backdrop-blur-md md:block" role="region" aria-label="Filtres">
+        <div className="mx-auto grid max-w-[88rem] grid-cols-3 items-end gap-3 px-8 py-3.5 lg:grid-cols-[repeat(5,minmax(0,1fr))_auto]">{champs}</div>
       </div>
+      {/* Téléphone : une barre résumé, toujours visible, qui ouvre le panneau */}
+      <div className="sticky top-0 z-30 border-y border-trait bg-sol/90 px-4 py-2.5 backdrop-blur-md md:hidden">
+        <button type="button" onClick={() => setPanneau(true)} aria-haspopup="dialog" aria-expanded={panneau}
+          className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-trait bg-carte py-1.5 pr-1.5 pl-3.5 text-left shadow-sm">
+          <span className="min-w-0 flex-1 truncate text-sm font-medium text-encre">{annee} · {lieu} · {nomC}</span>
+          <span className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg bg-vert-700 px-3 text-sm font-semibold text-white"><SlidersHorizontal className="size-4" aria-hidden />Filtres</span>
+        </button>
+      </div>
+      {panneau && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <button type="button" aria-label="Fermer les filtres" onClick={() => setPanneau(false)} className="absolute inset-0 bg-encre/40 backdrop-blur-[2px]" />
+          <div role="dialog" aria-modal="true" aria-label="Filtres" className="absolute inset-x-0 bottom-0 max-h-[88svh] overflow-y-auto rounded-t-3xl bg-sol px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-12px_40px_-12px_rgb(29_42_34/0.35)]">
+            <span className="mx-auto mb-2 block h-1.5 w-10 rounded-full bg-trait" aria-hidden />
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-titre text-xl font-semibold text-encre">Filtres</h2>
+              <button type="button" onClick={() => setPanneau(false)} aria-label="Fermer" className="grid size-11 place-items-center rounded-xl text-encre-douce hover:bg-vert-50"><X className="size-5" aria-hidden /></button>
+            </div>
+            <div className="grid grid-cols-2 items-end gap-3">{champs}</div>
+            <button type="button" onClick={() => setPanneau(false)} className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-vert-700 text-md font-semibold text-white">Voir les résultats</button>
+          </div>
+        </div>
+      )}
 
-      <main className="mx-auto max-w-[88rem] space-y-6 px-4 pt-8 pb-24 sm:px-8">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{kpi.map((k) => <Tuile key={k.titre} {...k} />)}</div>
+      <main className="mx-auto max-w-[88rem] space-y-5 px-4 pt-5 pb-24 sm:space-y-6 sm:px-8 sm:pt-8">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">{kpi.map((k) => <Tuile key={k.titre} {...k} />)}</div>
 
         <div className="grid gap-6 lg:grid-cols-3">
           <Panneau className="lg:col-span-2" {...textes.pluie} source={sources.pluie}>

@@ -1,5 +1,6 @@
 // Dock des fonctionnalités. Grand écran : toujours visible à gauche, il entre en douceur à l'arrivée, puis
-// les icônes grossissent sous le pointeur et chacune ouvre une bulle. Téléphone : une rangée en haut.
+// les icônes grossissent sous le pointeur et chacune ouvre une bulle. Téléphone : une rangée en haut (les
+// mascottes vocales sont à part, en haut à droite, pour rester visibles quand on fait défiler la rangée).
 // L'agriculteur lit des questions (« Que semer ? ») ; la fonctionnalité ouverte y ajoute sa réponse en une ligne.
 import clsx from 'clsx'
 import { ChartColumn } from 'lucide-react'
@@ -9,7 +10,7 @@ import type { Fonctionnalite } from '../cadre'
 
 const PORTEE_PX = 120
 
-export function Dock({ fonctionnalites, actif, onChoisir, reponse, guide, guideCompact, avantDock, lienDonnees }: { /** premier lien du menu : la page « 45 ans de données », ouverte sur la zone et la culture choisies */ lienDonnees?: string; fonctionnalites: Fonctionnalite[]; actif: string; onChoisir: (id: string) => void; reponse?: string; /** en tête du dock (ONG) : le guide vocal */ guide?: ReactNode; guideCompact?: ReactNode; /** au-dessus du dock (agriculteur) : les deux voix */ avantDock?: ReactNode }) {
+export function Dock({ fonctionnalites, actif, onChoisir, reponse, guide, avantDock, lienDonnees }: { /** premier lien du menu : la page « 45 ans de données », ouverte sur la zone et la culture choisies */ lienDonnees?: string; fonctionnalites: Fonctionnalite[]; actif: string; onChoisir: (id: string) => void; reponse?: string; /** en tête du dock (ONG) : le guide vocal */ guide?: ReactNode; /** au-dessus du dock (agriculteur) : les deux voix */ avantDock?: ReactNode }) {
   const boutons = useRef(new Map<string, HTMLButtonElement>())
   const intitule = (f: Fonctionnalite) => f.question ?? f.titre
   const reponseDe = (f: Fonctionnalite) => (f.id === actif && reponse ? reponse : null)
@@ -85,7 +86,6 @@ export function Dock({ fonctionnalites, actif, onChoisir, reponse, guide, guideC
 
       {/* Téléphone */}
       <nav aria-label="Fonctionnalités" className="absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.5rem)] z-30 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] md:hidden">
-        {guideCompact}
         {lienDonnees && (
           <Link to={lienDonnees} className="verre-scene inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3.5 text-sm font-medium text-white">
             <ChartColumn className="size-4" aria-hidden />45 ans de données

@@ -174,7 +174,8 @@ export default function Scene() {
   const racine = useRef<HTMLDivElement>(null)
 
   const large = ecran.l >= 768
-  const [cran, setCran] = useState<Cran>(1)
+  // Téléphone : le tiroir reste replié au plus bas tant qu'on ne le tire pas (la carte reste visible)
+  const [cran, setCran] = useState<Cran>(0)
   // Le tableau de bord de l'ONG occupe le bas de la carte : la carte se cadre au-dessus (hauteur du panneau ouvert)
   const avecTableau = Boolean(sortie.tableauDeBord)
   const marge = useMemo(
@@ -184,7 +185,7 @@ export default function Scene() {
   )
   const ouvrir = useCallback((id: string) => {
     setIdMode(id)
-    setCran(1)
+    setCran(0)
     suivre('ecran_ouvert', { ecran: id, profil: user?.role ?? 'inconnu' })
   }, [user?.role])
   // L'année choisie : on ne mesure que son type (passée, prévision océan, tendance), jamais rien de personnel
@@ -291,21 +292,26 @@ export default function Scene() {
 
       {/* Marque et profil */}
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-3 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-4 md:pt-4">
-        <div className="verre-scene pointer-events-auto flex items-center gap-3 rounded-xl py-1 pr-1 pl-1.5">
-          <img src="/favicon.svg" alt="" className="size-9 rounded-lg" />
-          <div className="leading-tight">
-            <p className="font-titre text-md font-semibold text-white">Assaman & Suuf</p>
-            <p className="text-2xs text-white/60">{profil}
+        <div className="verre-scene pointer-events-auto flex min-w-0 items-center gap-2.5 rounded-xl py-1 pr-1 pl-1.5 md:gap-3">
+          <img src="/favicon.svg" alt="" className="size-9 shrink-0 rounded-lg" />
+          <div className="min-w-0 leading-tight">
+            <p className="font-titre text-md font-semibold whitespace-nowrap text-white">Assaman & Suuf</p>
+            <p className="truncate text-2xs text-white/60">{profil}
               {config.donneesDemo && <span className="ml-1.5 rounded-full border border-white/20 px-1.5 whitespace-nowrap text-white/70" title="Données de démonstration synthétiques : elles illustrent la plateforme et ne servent pas à décider.">Démo · données synthétiques</span>}
             </p>
           </div>
           
-          <button type="button" onClick={logout} aria-label="Se déconnecter" title="Se déconnecter" className="grid size-11 place-items-center rounded-lg text-white/70 transition hover:text-white">
+          <button type="button" onClick={logout} aria-label="Se déconnecter" title="Se déconnecter" className="grid size-11 shrink-0 place-items-center rounded-lg text-white/70 transition hover:text-white">
             <LogOut className="size-4" />
           </button>
         </div>
-        {/* Avis ONG : en haut au milieu sur ordinateur, à droite sur téléphone */}
-        {user && user.role !== 'PRODUCTEUR' && <div className="pointer-events-auto md:absolute md:top-4 md:left-1/2 md:-translate-x-1/2"><AvisOng annee={cadre?.annee ?? null} etape={actif.titre} /></div>}
+        {/* Téléphone : avis (ONG) et mascottes vocales en haut à droite, toujours visibles. Ordinateur : avis au milieu */}
+        <div className="pointer-events-auto flex shrink-0 items-center gap-2">
+          {user && user.role !== 'PRODUCTEUR' && <div className="md:absolute md:top-4 md:left-1/2 md:-translate-x-1/2"><AvisOng annee={cadre?.annee ?? null} etape={actif.titre} /></div>}
+          {!large && (profilAccueil === 'organisation'
+            ? <GuideOng compact actif={actif.id} titre={actif.titre} resume={ecranSortie === actif.id ? sortie.aEcouter : undefined} />
+            : <GuidesAgri compact actif={actif.id} titre={actif.titre} fr={ecranSortie === actif.id ? sortie.aEcouter : undefined} wo={ecranSortie === actif.id ? sortie.aEcouterWo : undefined} />)}
+        </div>
       </header>
 
       {/* Message vocal d'accueil et ses sous-titres : sous l'en-tête, dans la place laissée par la fenêtre */}
@@ -315,9 +321,6 @@ export default function Scene() {
       <Dock fonctionnalites={liste} actif={actif.id} onChoisir={ouvrir} reponse={sortie.resume}
         lienDonnees={profilAccueil !== 'organisation' ? undefined : `/observatoire?${new URLSearchParams({ zone: selection ?? 'SEN', ...(culture ? { culture: codeCulture(culture) } : {}) })}`}
         guide={profilAccueil === 'organisation' && large ? <GuideOng actif={actif.id} titre={actif.titre} resume={ecranSortie === actif.id ? sortie.aEcouter : undefined} /> : undefined}
-        guideCompact={!large ? (profilAccueil === 'organisation'
-          ? <GuideOng compact actif={actif.id} titre={actif.titre} resume={ecranSortie === actif.id ? sortie.aEcouter : undefined} />
-          : <GuidesAgri compact actif={actif.id} titre={actif.titre} fr={ecranSortie === actif.id ? sortie.aEcouter : undefined} wo={ecranSortie === actif.id ? sortie.aEcouterWo : undefined} />) : undefined}
         avantDock={profilAccueil === 'agriculteur' && large ? <GuidesAgri actif={actif.id} titre={actif.titre} fr={ecranSortie === actif.id ? sortie.aEcouter : undefined} wo={ecranSortie === actif.id ? sortie.aEcouterWo : undefined} /> : undefined} />
 
 
