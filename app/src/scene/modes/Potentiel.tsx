@@ -35,7 +35,7 @@ export default function Potentiel({ cadre, publier }: PropsMode) {
   const nomDep = code ? cadre.ref.departements.find((d) => d.code_departement === code)?.departement : undefined
   const pourCulture = culture ? ` (${libelle(culture).toLowerCase()})` : ''
 
-  const titre = nomDep ?? (opportunites === null ? 'Fort potentiel : contre-saison non disponible' : opportunites ? `${eau.length} départements avec de l’eau pour cultiver en saison sèche` : 'Zones à fort potentiel')
+  const titre = nomDep ?? (opportunites === null ? 'Fort potentiel : saison sèche non disponible' : opportunites ? `${eau.length} départements avec de l’eau pour cultiver en saison sèche` : 'Zones à fort potentiel')
   const lignes: LigneCheck[] = nomDep ? [
     !oppDep ? { etat: 'info', texte: 'Culture en saison sèche : non disponible ici' }
       : oppDep.couleur_carte === 'bleu' ? { etat: 'info', texte: `Culture en saison sèche : **${oppDep.potentiel_contre_saison_ha === null ? 'surface non disponible' : `${nombre(oppDep.potentiel_contre_saison_ha)} ha`}**, ${oppDep.categorie_eau}` }
@@ -66,16 +66,16 @@ export default function Potentiel({ cadre, publier }: PropsMode) {
         const ha = eau.reduce((s, o) => s + (o.potentiel_contre_saison_ha ?? 0), 0)
         return (
           <TableauDeBord titre={`Fort potentiel${pourCulture} · repérages indicatifs`} tuiles={[
-            { valeur: opportunites ? eau.length : '—', libelle: 'départements avec de l’eau pour la contre-saison', etat: 'info' },
-            { valeur: opportunites ? `${nombre(ha)} ha` : '—', libelle: 'cultivables en contre-saison (somme)', etat: 'info' },
+            { valeur: opportunites ? eau.length : '—', libelle: 'départements avec de l’eau pour cultiver en saison sèche', etat: 'info' },
+            { valeur: opportunites ? `${nombre(ha)} ha` : '—', libelle: 'cultivables en saison sèche (total)', etat: 'info' },
             { valeur: gains[0] ? `+${nombre(gains[0].potentiel_gain_kg_ha)}` : '—', libelle: gains[0] ? `kg/ha au mieux : ${gains[0].departement} (${libelle(gains[0].culture).toLowerCase()})` : 'gain de récolte par hectare non repéré', etat: 'info' },
-            { valeur: gains.length, libelle: 'cultures × départements avec un gain repéré', etat: 'info' },
+            { valeur: gains.length, libelle: 'cultures et départements où la récolte peut augmenter', etat: 'info' },
           ]}>
             <div className="grid gap-x-6 gap-y-3 md:grid-cols-2">
-              <ClassementBarres titre="Contre-saison : surface (ha)" code={code} choisir={cadre.choisir} vide="Contre-saison non disponible"
+              <ClassementBarres titre="Saison sèche : surface cultivable (ha)" code={code} choisir={cadre.choisir} vide="Saison sèche : non disponible"
                 elements={eau.slice(0, 6).map((o) => ({ code: o.code_departement, nom: o.departement, valeur: o.potentiel_contre_saison_ha, couleur: COULEURS_OPPORTUNITE.bleu,
                   texte: o.potentiel_contre_saison_ha === null ? 'n. d.' : `${nombre(o.potentiel_contre_saison_ha)} ha`, detail: `${o.categorie_eau}${o.potentiel_contre_saison_ha === null ? '' : `, ${nombre(o.potentiel_contre_saison_ha)} ha`}` }))} />
-              <ClassementBarres titre="Gain de rendement (kg/ha)" code={code} choisir={cadre.choisir} vide="Gain de récolte par hectare non repéré"
+              <ClassementBarres titre="Récolte en plus possible (kg/ha)" code={code} choisir={cadre.choisir} vide="Gain de récolte par hectare non repéré"
                 elements={gains.slice(0, 6).map((g) => ({ code: g.code_departement, nom: `${g.departement} · ${libelle(g.culture).toLowerCase()}`, valeur: g.potentiel_gain_kg_ha, couleur: 'var(--color-vert-500)',
                   texte: `+${nombre(g.potentiel_gain_kg_ha)}`, detail: `+${nombre(g.potentiel_gain_kg_ha)} kg/ha (${libelle(g.culture).toLowerCase()}, valeur de zone)` }))} />
             </div>
@@ -94,7 +94,7 @@ export default function Potentiel({ cadre, publier }: PropsMode) {
       },
       etape: {
         titre, question: questionOng('potentiel'), lignes, legende: { titre: 'Carte des opportunités', entrees: LEGENDE_OPPORTUNITES },
-        tableau: { colonnes: ['Rang', 'Contre-saison', 'Hectares', 'Gain de rendement', 'kg/ha'], lignes: Array.from({ length: Math.min(10, Math.max(eau.length, gains.length)) }, (_, i) => [
+        tableau: { colonnes: ['Rang', 'Saison sèche', 'Hectares', 'Récolte en plus', 'kg/ha'], lignes: Array.from({ length: Math.min(10, Math.max(eau.length, gains.length)) }, (_, i) => [
           String(i + 1), eau[i]?.departement ?? '—', eau[i]?.potentiel_contre_saison_ha == null ? '—' : nombre(eau[i].potentiel_contre_saison_ha),
           gains[i] ? `${gains[i].departement} · ${libelle(gains[i].culture).toLowerCase()}` : '—', gains[i] ? `+${nombre(gains[i].potentiel_gain_kg_ha)}` : '—']) },
       },
@@ -115,13 +115,13 @@ export default function Potentiel({ cadre, publier }: PropsMode) {
         {(chargeOpp || !territoires) && <Squelette lignes={3} />}
       </>}
       detail={<>
-        <Groupe titre="Contre-saison : eau mobilisable" complement={opportunites === null ? 'non disponible' : `${eau.length} départements`}>
+        <Groupe titre="Saison sèche : où trouver de l’eau" complement={opportunites === null ? 'non disponible' : `${eau.length} départements`}>
           {opportunites === null ? <p className="text-xs text-white/60">La carte des opportunités n'est pas encore construite : non disponible.</p> : (
             <ol>{eau.map((o) => <Rang key={o.code_departement} rang={o.rang_opportunite_eau ?? undefined} nom={`${o.departement} · ${o.categorie_eau}`} part={maxHa && o.potentiel_contre_saison_ha !== null ? (100 * o.potentiel_contre_saison_ha) / maxHa : null}
               couleur={COULEURS_OPPORTUNITE.bleu} valeur={o.potentiel_contre_saison_ha === null ? 'non disponible' : `${nombre(o.potentiel_contre_saison_ha)} ha`} actif={o.code_departement === code} onClick={() => cadre.choisir(o.code_departement)} />)}</ol>
           )}
         </Groupe>
-        <Groupe titre={`Gain de rendement${pourCulture} : culture « adaptée »`} complement={`${gains.length} couples département × culture`}>
+        <Groupe titre={`Récolte en plus possible${pourCulture}`} complement={`${gains.length} cultures et départements`}>
           <ol>{gains.slice(0, 30).map((g, i) => <Rang key={`${g.code_departement}-${g.culture}`} rang={i + 1} nom={`${g.departement} · ${libelle(g.culture).toLowerCase()}`} part={maxGain ? (100 * g.potentiel_gain_kg_ha!) / maxGain : null}
             couleur={COULEURS_OPPORTUNITE.vert} valeur={`+${nombre(g.potentiel_gain_kg_ha)} kg/ha`} actif={g.code_departement === code} onClick={() => cadre.choisir(g.code_departement)} />)}</ol>
           {gains.length > 30 && <p className="mt-2 text-2xs text-white/60">Et {gains.length - 30} autres.</p>}

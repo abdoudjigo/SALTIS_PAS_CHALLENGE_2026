@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { config } from '../config'
 import { consentement } from '../consentement/consentement'
 import { EQUIPE } from './equipe'
+import { AvisOng } from '../scene/ong/AvisOng'
 
 const RUBRIQUES: { titre: string; liens: { libelle: string; to: string; ancre?: boolean }[] }[] = [
   {
@@ -68,6 +69,7 @@ export function PiedDePage() {
             <p className="mt-4 text-md leading-relaxed text-white/70">
               La pluie, le sol et les cultures des 45 départements du Sénégal, pour décider quoi semer et où porter les intrants.
             </p>
+            <div className="mt-6"><AvisOng public="visiteur" etape="Accueil" /></div>
             <p className="mt-6 text-sm text-white/60">Équipe AKAI · SALTIS PAS Challenge 2026</p>
           </div>
 

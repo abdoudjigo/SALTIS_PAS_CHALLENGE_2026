@@ -5,9 +5,9 @@ import type { CodeModele, EvaluationModele, Moment } from '../../types/prevision
 import { MOMENTS, type PrevisionSaison } from '../../types/previsions'
 
 export const MODELES: Record<CodeModele, { nom: string; fiabilite: string }> = {
-  M1: { nom: 'Estimation 1, prévision de la saison', fiabilite: 'fiabilité modeste' },
-  M3: { nom: 'Estimation 3, récolte par hectare', fiabilite: 'fiabilité faible' },
-  M4: { nom: 'Estimation 4, date de semis', fiabilite: 'seuils à valider avec les agronomes' },
+  M1: { nom: 'Prévision de la pluie', fiabilite: 'une tendance, pas une certitude' },
+  M3: { nom: 'Prévision de la récolte', fiabilite: 'peu fiable' },
+  M4: { nom: 'Prévision de la date de semis', fiabilite: 'à confirmer avec votre conseiller agricole' },
 }
 
 export interface Cible {
@@ -33,7 +33,7 @@ export function phrasesFiabilite(lignes: EvaluationModele[], { modele, moment, c
     const t = lignes.filter((l) => l.modele === 'M1' && l.periode.startsWith('tendance'))
     const [erreur, normale] = [t.find((l) => l.mesure === 'rmse_modele_mm')?.valeur ?? null, t.find((l) => l.mesure === 'rmse_normale_mm')?.valeur ?? null]
     return [
-      'Prévision de tendance : la moyenne des 15 dernières saisons, sans connaître encore l’océan de l’année. Elle sera remplacée par la prévision océan dès la fin mai de l’année visée.',
+      'Première estimation : la moyenne des 15 dernières saisons. Elle sera précisée fin mai, quand la température de l’océan sera connue.',
       erreur !== null && normale !== null ? `Erreur mesurée sur 2016-2025 : ${nombre(erreur)} mm, contre ${nombre(normale)} mm en prenant la normale 1991-2020.` : null,
     ].filter((x): x is string => x !== null)
   }
@@ -43,7 +43,7 @@ export function phrasesFiabilite(lignes: EvaluationModele[], { modele, moment, c
     return [
       juste !== null && clim !== null ? `Sur ${periode}, la classe la plus probable était la bonne ${p0(juste)} des fois, contre ${p0(clim)} en se fiant aux années passées : le gain est modeste.` : null,
       fourchette !== null ? `La pluie tombée était dans la fourchette ${p0(fourchette)} des fois (attendu : 80 %).` : null,
-      rpss !== null ? `Score de gain sur la climatologie (RPSS) : ${d2(rpss)} ; 0 = pas mieux, 1 = parfait.` : null,
+      rpss !== null ? `Gain par rapport à la simple moyenne des années passées : ${d2(rpss)} (0 = pas mieux, 1 = parfait).` : null,
     ].filter((x): x is string => x !== null)
   }
 
@@ -61,10 +61,10 @@ export function phrasesFiabilite(lignes: EvaluationModele[], { modele, moment, c
     const [auc, ref] = [v('auc_modele', (l) => l.risque === risque), v('auc_reference', (l) => l.risque === risque)]
     return auc === null || ref === null ? null : `${risque} : ${nombre(auc, { decimales: 2 })} contre ${nombre(ref, { decimales: 2 })} pour la fréquence passée`
   }
-  const liste = ['faux départ (la pluie s’arrête après les premières averses)', 'fin trop tôt'].map(un).filter((x): x is string => x !== null)
+  const liste = ['semis perdu (la pluie s’arrête juste après le semis)', 'pluie finie avant la récolte'].map(un).filter((x): x is string => x !== null)
   return liste.length
-    ? [`Capacité à reconnaître les semis à risque, sur ${periode} (0,5 = au hasard, 1 = parfait). ${libelle(liste.join(' ; '))}.`,
-      'Le gain porte sur le faux départ (la pluie s’arrête après les premières averses). Pour la fin de saison, un score élevé est facile à obtenir (semer en juin ou en août change tout) : il prouve peu.']
+    ? [`Capacité à repérer les semis à risque, sur ${periode} (0,5 = au hasard, 1 = parfait). ${libelle(liste.join(' ; '))}.`,
+      'Le gain porte surtout sur le semis perdu. Pour la fin de saison, un bon score est facile à obtenir : il prouve peu.']
     : []
 }
 
@@ -105,8 +105,8 @@ export const debutDecade = (decade: number, court = false) => `${jour(datesDecad
  * `saison` : la ligne du modèle 1 du département, pour dire « prévu X mm, tombé Y mm ».
  */
 export function natureAnnee(annee: number, aVenir: number, saison?: PrevisionSaison | null) {
-  if (annee === aVenir) return `Prévision océan (fin mai ${annee})`
-  if (annee > aVenir) return `Prévision de tendance : sera précisée fin mai ${annee}`
-  if (!saison || saison.annee !== annee) return 'Année passée : vérification'
-  return `Année passée : vérification, prévu ${nombre(saison.pluie_prevue_mm)} mm / tombé ${saison.pluie_observee_mm === null ? 'non disponible' : `${nombre(saison.pluie_observee_mm)} mm`}`
+  if (annee === aVenir) return `Prévision de l’année (faite fin mai ${annee})`
+  if (annee > aVenir) return `Première estimation, précisée fin mai ${annee}`
+  if (!saison || saison.annee !== annee) return 'Année passée : pour comparer'
+  return `Année passée : prévu ${nombre(saison.pluie_prevue_mm)} mm / tombé ${saison.pluie_observee_mm === null ? 'non disponible' : `${nombre(saison.pluie_observee_mm)} mm`}`
 }

@@ -92,9 +92,9 @@ export default function QuandSemer({ cadre, publier }: PropsMode) {
   const finDate = (decade: number) => { const d = datesDecade(decade); return `${d.fin} ${['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][d.mois]}` }
   const tot = f && f.de > 0 ? decades[f.de - 1] : undefined
   const actions: Action[] = !f ? [] : !sur
-    ? [{ texte: 'Aucune période n’est vraiment sûre cette année : préférez une culture à cycle plus court.', vers: { mode: 'semer', libelle: 'Que semer ?' } }]
+    ? [{ texte: 'Aucune période n’est vraiment sûre cette année : choisissez une variété rapide.', vers: { mode: 'semer', libelle: 'Que semer ?' } }]
     : [
-        ...(tot && tot.risque_faux_depart_pct !== null ? [{ texte: `Ne semez pas avant le ${debutDecade(decades[f.de].decade_semis)} : avant, ${nombre(tot.risque_faux_depart_pct)} % de risque d’un sec juste après la levée.` }] : []),
+        ...(tot && tot.risque_faux_depart_pct !== null ? [{ texte: `Ne semez pas avant le ${debutDecade(decades[f.de].decade_semis)} : avant, ${nombre(tot.risque_faux_depart_pct)} % de risque que la pluie s’arrête juste après le semis.` }] : []),
         { texte: `Semez après une pluie d’au moins ${PLUIE_SEMIS_MM} mm, entre le ${debutDecade(decades[f.de].decade_semis)} et le ${finDate(decades[f.a].decade_semis)}.` },
         { texte: 'Préparez vos semences et engrais.', vers: { mode: 'surface', libelle: 'Combien ?' } },
       ]
@@ -104,11 +104,11 @@ export default function QuandSemer({ cadre, publier }: PropsMode) {
     ? (sur ? `Semez ${article}${nomCulture} ${periodeDecades(decades[f.de].decade_semis, decades[f.a].decade_semis)}` : `Le moins risqué : ${periodeDecades(f.meilleure.decade_semis)}`)
     : departement.departement
   const lignesFiche: LigneCheck[] = !departement ? [CHOISIR] : !f ? [] : trierLignes([
-    ...(tot && tot.risque_faux_depart_pct !== null ? [{ etat: 'non' as const, texte: `Avant le ${debutDecade(decades[f.de].decade_semis)} : **${nombre(tot.risque_faux_depart_pct)} %** de faux départ (la pluie s’arrête après les premières averses)` }] : []),
+    ...(tot && tot.risque_faux_depart_pct !== null ? [{ etat: 'non' as const, texte: `Avant le ${debutDecade(decades[f.de].decade_semis)} : **${nombre(tot.risque_faux_depart_pct)} %** de risque de perdre le semis : la pluie peut s’arrêter juste après` }] : []),
     sur
       ? { etat: 'ok' as const, texte: `Semez du **${debutDecade(decades[f.de].decade_semis)}** au **${finDate(decades[f.a].decade_semis)}**, après une pluie d’au moins ${PLUIE_SEMIS_MM} mm` }
-      : { etat: 'attention' as const, texte: `Aucune période sûre : attendez une pluie d’au moins ${PLUIE_SEMIS_MM} mm et préférez un cycle court` },
-    ...(tard && tard.risque_fin_trop_tot_pct !== null ? [{ etat: 'non' as const, texte: `Après le ${finDate(decades[f.a].decade_semis)} : **${nombre(tard.risque_fin_trop_tot_pct)} %** de risque que les pluies s’arrêtent trop tôt` }] : []),
+      : { etat: 'attention' as const, texte: `Aucune période sûre : attendez une pluie d’au moins ${PLUIE_SEMIS_MM} mm et choisissez une variété rapide` },
+    ...(tard && tard.risque_fin_trop_tot_pct !== null ? [{ etat: 'non' as const, texte: `Après le ${finDate(decades[f.a].decade_semis)} : **${nombre(tard.risque_fin_trop_tot_pct)} %** de risque que la pluie s’arrête avant la récolte` }] : []),
   ])
   const cleLignes = lignesFiche.map((l) => l.texte).join('|')
 
@@ -174,7 +174,7 @@ export default function QuandSemer({ cadre, publier }: PropsMode) {
               <Frise decades={decades} de={f.de} a={f.a} choisie={detail.decade_semis} onChoisir={(d) => setTouchee({ culture, decade: d })} />
               <p className="mt-3 text-sm text-white/80" aria-live="polite">
                 <span className="font-medium text-white">{libelle(periodeDecades(detail.decade_semis))}</span> : {pct(detail.risque_total_pct)} de risque
-                {detail.decade_conseillee ? ', le plus bas.' : detail.risque_faux_depart_pct === null || detail.risque_fin_trop_tot_pct === null ? '.' : detail.risque_faux_depart_pct >= detail.risque_fin_trop_tot_pct ? ' (un sec après le semis).' : ' (pluies finies avant la récolte).'}
+                {detail.decade_conseillee ? ', le plus bas.' : detail.risque_faux_depart_pct === null || detail.risque_fin_trop_tot_pct === null ? '.' : detail.risque_faux_depart_pct >= detail.risque_fin_trop_tot_pct ? ' (la pluie peut s’arrêter juste après le semis).' : ' (la pluie peut s’arrêter avant la récolte).'}
               </p>
             </div>
           )}
@@ -187,18 +187,18 @@ export default function QuandSemer({ cadre, publier }: PropsMode) {
               <Groupe titre={libelle(periodeDecades(detail.decade_semis))}>
                 <Lignes>
                   <Ligne libelle="Risque total" valeur={pct(detail.risque_total_pct)} />
-                  <Ligne libelle="Semer trop tôt" valeur={pct(detail.risque_faux_depart_pct)} detail="un sec après le semis" />
-                  <Ligne libelle="Semer trop tard" valeur={pct(detail.risque_fin_trop_tot_pct)} detail="pluies finies avant la récolte" />
-                  <Ligne libelle="Pluie de semis" valeur={pct(detail.chance_pluie_semis_pct)} detail={`années avec au moins ${PLUIE_SEMIS_MM} mm`} />
-                  <Ligne libelle="Cycle de la culture" valeur={detail.cycle_jours === null ? 'non disponible' : `${nombre(detail.cycle_jours)} jours`} />
+                  <Ligne libelle="Semer trop tôt" valeur={pct(detail.risque_faux_depart_pct)} detail="la pluie s’arrête juste après" />
+                  <Ligne libelle="Semer trop tard" valeur={pct(detail.risque_fin_trop_tot_pct)} detail="la pluie s’arrête avant la récolte" />
+                  <Ligne libelle="Assez de pluie pour semer" valeur={pct(detail.chance_pluie_semis_pct)} detail={`années avec au moins ${PLUIE_SEMIS_MM} mm`} />
+                  <Ligne libelle="Temps jusqu’à la récolte" valeur={detail.cycle_jours === null ? 'non disponible' : `${nombre(detail.cycle_jours)} jours`} />
                 </Lignes>
               </Groupe>
             </>
           )}
 
           <MethodeModele cibles={[{ modele: 'M4' }]} avertissements={donnees?.avertissements}>
-            <p>À valider avec les agronomes. Le meilleur moment est la période de 10 jours où le risque est le plus faible, parmi celles où il pleut assez pour semer au moins une année sur deux. Le « bon moment » ajoute les périodes voisines où le risque reste sous {RISQUE_BON_MOMENT} %.</p>
-            <p>Calculé avec la prévision de saison {annee}{a.tendance ? ' (prévision de tendance)' : ''}{detail?.proba_saison_seche_m1_pct != null ? ` : ${pct(detail.proba_saison_seche_m1_pct)} de chances d'une saison sèche` : ''}.</p>
+            <p>À confirmer avec votre conseiller agricole. Le meilleur moment est la période de 10 jours où le risque est le plus faible, parmi celles où il pleut assez pour semer au moins une année sur deux. Le « bon moment » ajoute les périodes voisines où le risque reste sous {RISQUE_BON_MOMENT} %.</p>
+            <p>Calculé avec la prévision de saison {annee}{a.tendance ? ' (première estimation)' : ''}{detail?.proba_saison_seche_m1_pct != null ? ` : ${pct(detail.proba_saison_seche_m1_pct)} de chances d'une saison sèche` : ''}.</p>
           </MethodeModele>
         </>
       )} />

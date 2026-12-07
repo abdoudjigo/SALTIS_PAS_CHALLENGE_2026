@@ -248,19 +248,19 @@ export default function Surface({ cadre, publier }: PropsMode) {
 
             <Groupe titre={`Ce que ${annee} laisse attendre`}>
               <dl className="-my-2 divide-y divide-white/[0.07]">
-                <Morceau modele="M1" reserve={a.tendance ? 'prévision de tendance' : undefined} libelle="Pluie de la saison" valeur={saison?.pluie_prevue_mm == null ? vide(etatSaison) : mm(saison.pluie_prevue_mm)}>
+                <Morceau modele="M1" reserve={a.tendance ? 'première estimation' : undefined} libelle="Pluie de la saison" valeur={saison?.pluie_prevue_mm == null ? vide(etatSaison) : mm(saison.pluie_prevue_mm)}>
                   {saison && saison.pluie_basse_mm !== null && saison.pluie_haute_mm !== null && <>Entre {nombre(saison.pluie_basse_mm)} et {mm(saison.pluie_haute_mm)}. Normale : {mm(saison.pluie_normale_mm)}.</>}
                 </Morceau>
-                <Morceau modele="M3" reserve={recolte?.rendement_fiable ? "prévision de l'année" : 'fiabilité faible : récolte habituelle'} libelle="Récolte par hectare"
+                <Morceau modele="M3" reserve={recolte?.rendement_fiable ? "prévision de l'année" : 'pas de prévision : récolte d’une année ordinaire'} libelle="Récolte par hectare"
                   valeur={recolte && recolte.rendement_bas_kg_ha !== null && recolte.rendement_haut_kg_ha !== null ? `${nombre(recolte.rendement_bas_kg_ha)} – ${nombre(recolte.rendement_haut_kg_ha, { unite: 'kg/ha' })}` : vide(etatRecolte)}>
                   {production ? <>Soit {poids(production.bas)} à {poids(production.haut)} pour votre surface, d'une année difficile à une bonne année.</> : !recolteCouverte ? `Pas de prévision de récolte pour ${annee}` : etatRecolte !== 'chargement' ? `Pas de récolte attendue calculée pour ${nomCulture} en ${annee}.` : null}
                 </Morceau>
                 <Morceau modele="M4" libelle="Période de semis" valeur={semis ? periodeDecades(semis.decade_semis, semis.decade_semis, true) : vide(etatSemis)}>
-                  {semis ? <>{pct(semis.risque_total_pct)} de risque, le plus bas.</> : !aM4.couverte ? `Pas de prévision de semis pour ${annee}.` : etatSemis !== 'chargement' ? `Pas de période calculée pour ${nomCulture}.` : null}
+                  {semis ? <>{pct(semis.risque_total_pct)} de risque de rater le semis : le moment le plus sûr.</> : !aM4.couverte ? `Pas de prévision de semis pour ${annee}.` : etatSemis !== 'chargement' ? `Pas de période calculée pour ${nomCulture}.` : null}
                 </Morceau>
               </dl>
             </Groupe>
-            <Groupe titre="Statut des doses de référence">
+            <Groupe titre="D’où viennent les quantités">
               <Lignes>
                 <Ligne libelle="Engrais" valeur={ligne.statut_validation_engrais ? STATUTS_DOSE[ligne.statut_validation_engrais].texte : VIDE} detail={ligne.source_reference_engrais ?? undefined} />
                 <Ligne libelle="Semis" valeur={ligne.statut_validation_semis ? STATUTS_DOSE[ligne.statut_validation_semis].texte : VIDE} detail={ligne.source_reference_semis ?? undefined} />

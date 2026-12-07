@@ -50,7 +50,7 @@ function ecouterSaison(annee: number, classe: string, proba: number | null, p: P
     }
   } else phrases.push('Touchez un département sur la carte pour entendre sa pluie attendue.')
   if (passee) phrases.push(l?.pluie_observee_mm != null ? `Il est réellement tombé ${dire.mm(l.pluie_observee_mm)}.` : 'La pluie réellement tombée n\'est pas disponible.')
-  else if (tendance) phrases.push(`C'est une prévision de tendance, tirée des quinze dernières saisons. Elle sera précisée fin mai ${annee}, avec l'état des océans.`)
+  else if (tendance) phrases.push(`C'est une première estimation, tirée des quinze dernières saisons. Elle sera précisée fin mai ${annee}.`)
   else phrases.push(`Cette prévision s'appuie sur l'état des océans de mars à mai ${annee}.`)
   phrases.push('C\'est une estimation indicative, pas une certitude.')
   return phrases
@@ -105,11 +105,11 @@ export default function Saison({ cadre, publier }: PropsMode) {
     ? [{ texte: <>Pour préparer la saison qui vient, <Lien compact onClick={() => cadre.choisirAnnee(a.aVenir)}>revenez à {a.aVenir}</Lien>.</> }]
     : [
         ...(t.classe === 'sèche' ? [
-          { texte: 'Préférez un cycle court.', vers: { mode: 'semer', libelle: 'Que semer ?' } },
+          { texte: 'Choisissez une variété rapide.', vers: { mode: 'semer', libelle: 'Que semer ?' } },
           { texte: 'Ne semez pas sur la première pluie : attendez que les pluies s’installent.', vers: { mode: 'semis', libelle: 'Quand semer ?' } },
         ] : t.classe === 'normale'
           ? [{ texte: 'Suivez le calendrier de semis habituel.', vers: { mode: 'semis', libelle: 'Quand semer ?' } }]
-          : [{ texte: 'Un cycle plus long a plus de chances d’aller jusqu’au bout.', vers: { mode: 'semer', libelle: 'Que semer ?' } }]),
+          : [{ texte: 'Une variété plus lente a le temps d’arriver à la récolte.', vers: { mode: 'semer', libelle: 'Que semer ?' } }]),
         ...((t.proba ?? 100) < SEUIL_SAISON_INCERTAINE_PCT ? [{ texte: 'Les trois cas restent possibles : ne misez pas tout sur un seul.' }] : []),
       ]
   const faire = !t || !agriculteur || passee ? [] : actions.map((x) => String(x.texte))
@@ -207,7 +207,7 @@ export default function Saison({ cadre, publier }: PropsMode) {
               </Cles>
             )}
 
-            {t && <LigneFiabilite parties={[natureAnnee(annee, a.aVenir, ligne), a.tendance ? 'prévision de tendance' : MODELES.M1.fiabilite]} />}
+            {t && <LigneFiabilite parties={[natureAnnee(annee, a.aVenir, ligne), a.tendance ? 'première estimation' : MODELES.M1.fiabilite]} />}
             {ligne && (
               <>
                 <Groupe titre={`Pluie de la saison · ${ligne.departement}`}>
@@ -216,7 +216,7 @@ export default function Saison({ cadre, publier }: PropsMode) {
                   <p className="mt-1.5 mb-2 text-2xs text-white/60">Bande : fourchette · point : prévision · trait : année normale</p>
                   <Lignes>
                     <Ligne libelle="Pluie prévue" valeur={mm(ligne.pluie_prevue_mm)} />
-                    <Ligne libelle="Fourchette" valeur={ligne.pluie_basse_mm === null || ligne.pluie_haute_mm === null ? 'non disponible' : `${nombre(ligne.pluie_basse_mm)} – ${mm(ligne.pluie_haute_mm)}`} detail="8 chances sur 10" />
+                    <Ligne libelle="Pluie probable" valeur={ligne.pluie_basse_mm === null || ligne.pluie_haute_mm === null ? 'non disponible' : `${nombre(ligne.pluie_basse_mm)} – ${mm(ligne.pluie_haute_mm)}`} detail="8 chances sur 10" />
                     <Ligne libelle="Normale" valeur={mm(ligne.pluie_normale_mm)} detail="moyenne 1991-2020" />
                     {passee && <Ligne libelle="Réellement tombée" valeur={ligne.pluie_observee_mm === null ? 'non disponible' : mm(ligne.pluie_observee_mm)} />}
                   </Lignes>

@@ -170,7 +170,7 @@ export default function Parcelle({ cadre, publier }: PropsMode) {
   const n = adaptees.length
   const titre = !departement ? '' : !choix ? `Votre champ est à ${departement.departement}`
     : n ? `Votre champ est à ${departement.departement} : ${n} culture${n > 1 ? 's y réussissent' : ' y réussit'}`
-      : `Votre champ est à ${departement.departement} : aucune culture pluviale n’y réussit 4 années sur 5`
+      : `Votre champ est à ${departement.departement} : aucune culture de saison des pluies n’y réussit 4 années sur 5`
   const phrase = departement
     ? [texture ? `Terre ${texture}${lecturePh(sol?.ph_eau ?? null) ? `, ${lecturePh(sol!.ph_eau)}` : ''}.` : null, sol ? texteJoursEau(sol.reserve_utile_mm) : null].filter(Boolean).join(' ')
     : null
@@ -180,8 +180,8 @@ export default function Parcelle({ cadre, publier }: PropsMode) {
   // Que faire : quoi semer, quand, et combien d'engrais pour 1 ha (seulement si les doses existent)
   const actions: Action[] = [
     ...(conseillee ? [{ texte: adaptees.length || partagee
-      ? `Commencez par ${laCulture(conseillee)}${cycleConseille ? `, cycle ${cycleDit(cycleConseille.option)}` : ''}.`
-      : `Choisissez la culture la moins risquée : ${laCulture(conseillee)}${cycleConseille ? `, cycle ${cycleDit(cycleConseille.option)}` : ''}.`, vers: { mode: 'semer', libelle: 'Que semer ?' } }] : []),
+      ? `Commencez par ${laCulture(conseillee)}${cycleConseille ? `, variété ${cycleDit(cycleConseille.option)}` : ''}.`
+      : `Choisissez la culture la moins risquée : ${laCulture(conseillee)}${cycleConseille ? `, variété ${cycleDit(cycleConseille.option)}` : ''}.`, vers: { mode: 'semer', libelle: 'Que semer ?' } }] : []),
     ...(fenetre ? [{ texte: fenetre.sur ? `Semez ${periodeDecades(fenetre.debut, fenetre.fin)}.` : `Semez de préférence ${periodeDecades(fenetre.meilleure.decade_semis)} : aucune période n’est vraiment sûre.`, vers: { mode: 'semis', libelle: 'Quand semer ?' } }] : []),
     ...(sacsHa !== null ? [{ texte: `Préparez ${nombreSacs(sacsHa)} d’engrais pour 1 ha.`, vers: { mode: 'surface', libelle: 'Combien ?' } }] : []),
   ]
@@ -197,7 +197,7 @@ export default function Parcelle({ cadre, publier }: PropsMode) {
   const lignesFiche: LigneCheck[] = !departement ? [{ etat: 'info', texte: 'Ou choisissez votre département dans la liste, ou touchez votre champ sur la carte' }] : [
     ...(sol && jours !== null ? [{ etat: 'info' as const, texte: jours === 0 ? 'Le sol garde l’eau **moins de 5 jours** sans pluie' : `Le sol garde l’eau **${jours} jours** sans pluie` }] : []),
     ...(tAttendue ? [{ etat: (tAttendue.classe === 'sèche' ? 'attention' : 'ok') as LigneCheck['etat'], texte: `Saison ${annee} : plutôt **${tAttendue.classe}**` }] : []),
-    ...(sol?.amendement_ph_recommande ? [{ etat: 'attention' as const, texte: 'Sol : **à corriger avant de semer** (son acidité ne convient pas aux cultures)' }] : []),
+    ...(sol?.amendement_ph_recommande ? [{ etat: 'attention' as const, texte: 'Sol trop acide : **à corriger avant de semer**' }] : []),
   ]
   const titreFiche = departement ? titre : 'Où est votre champ ?'
   const texteEcoute = aLire(titreFiche, lignesFiche).join('\n')
@@ -301,10 +301,10 @@ export default function Parcelle({ cadre, publier }: PropsMode) {
                   {attendue?.pluie_prevue_mm != null && <>{mm(attendue.pluie_prevue_mm)} attendus{attendue.pluie_basse_mm !== null && attendue.pluie_haute_mm !== null ? ` (entre ${nombre(attendue.pluie_basse_mm)} et ${nombre(attendue.pluie_haute_mm)})` : ''}.</>}
                 </Morceau>
                 <Morceau modele="M4" libelle={`Semer${conseillee ? ` · ${nomConseillee}` : ''}`} valeur={semis ? periodeDecades(semis.decade_semis, semis.decade_semis, true) : vide(etats[1])}>
-                  {semis ? <>{pct(semis.risque_total_pct)} de risque, le plus bas.</> : !aM4.couverte ? `Pas de prévision de semis pour ${annee}.` : etats[1] === 'ok' || etats[1] === 'absente' ? `Pas de période de semis calculée pour ${nomConseillee || 'cette culture'}.` : null}
+                  {semis ? <>{pct(semis.risque_total_pct)} de risque de rater le semis : le moment le plus sûr.</> : !aM4.couverte ? `Pas de prévision de semis pour ${annee}.` : etats[1] === 'ok' || etats[1] === 'absente' ? `Pas de période de semis calculée pour ${nomConseillee || 'cette culture'}.` : null}
                 </Morceau>
                 <Morceau modele="M3" libelle={`Récolte${conseillee ? ` · ${nomConseillee}` : ''}`}
-                  reserve={recolte?.rendement_fiable ? "prévision de l'année" : 'fiabilité faible : récolte habituelle'}
+                  reserve={recolte?.rendement_fiable ? "prévision de l'année" : 'pas de prévision : récolte d’une année ordinaire'}
                   valeur={recolte && recolte.rendement_bas_kg_ha !== null && recolte.rendement_haut_kg_ha !== null ? `${nombre(recolte.rendement_bas_kg_ha)} – ${nombre(recolte.rendement_haut_kg_ha, { unite: 'kg/ha' })}` : vide(etats[2])}>
                   {!aM3.couverte ? `Pas de prévision de récolte pour ${annee}.` : !recolte && (etats[2] === 'ok' || etats[2] === 'absente') ? `Pas de prévision de récolte pour ${nomConseillee || 'cette culture'}.` : null}
                 </Morceau>
@@ -315,7 +315,7 @@ export default function Parcelle({ cadre, publier }: PropsMode) {
           <Groupe titre="Ce qu'on peut y cultiver">
             {!choix ? <Squelette /> : adaptees.length ? (
               <ol>
-                {adaptees.slice(0, 5).map((c) => <Rang key={c.culture} nom={`${libelle(c.culture)} · cycle ${cycleDit(c.option)}`} part={c.proba_cycle_couvert_pct} couleur={NIVEAUX['adaptée'].couleur} valeur={pct(c.proba_cycle_couvert_pct)} />)}
+                {adaptees.slice(0, 5).map((c) => <Rang key={c.culture} nom={`${libelle(c.culture)} · variété ${cycleDit(c.option)}`} part={c.proba_cycle_couvert_pct} couleur={NIVEAUX['adaptée'].couleur} valeur={pct(c.proba_cycle_couvert_pct)} />)}
               </ol>
             ) : <p className="text-sm text-white/60">Aucune culture pluviale classée « adaptée » dans ce département.</p>}
             <div className="mt-2"><Lien onClick={() => cadre.aller('semer')}>Comparer toutes les cultures</Lien></div>
@@ -326,7 +326,7 @@ export default function Parcelle({ cadre, publier }: PropsMode) {
               <Lignes>
                 <Ligne libelle="Texture" valeur={sol.classe_texture ? libelle(sol.classe_texture) : 'non disponible'} />
                 <Ligne libelle="pH (eau)" valeur={nombre(sol.ph_eau, { decimales: 1 })} detail={lecturePh(sol.ph_eau)} />
-                <Ligne libelle="Réserve utile en eau" valeur={mm(sol.reserve_utile_mm)} detail={jours === null ? undefined : `environ ${jours} jours sans pluie (÷ 4 mm par jour)`} />
+                <Ligne libelle="Eau gardée par le sol" valeur={mm(sol.reserve_utile_mm)} detail={jours === null ? undefined : `environ ${jours} jours sans pluie (÷ 4 mm par jour)`} />
                 <Ligne libelle="Carbone organique" valeur={nombre(sol.carbone_organique_g_kg, { decimales: 1, unite: 'g/kg' })} />
               </Lignes>
             ) : territoires ? <p className="text-sm text-white/60">Sol non disponible pour ce département.</p> : <Squelette lignes={4} />}
@@ -336,8 +336,8 @@ export default function Parcelle({ cadre, publier }: PropsMode) {
             <Lignes>
               <Ligne libelle="Vulnérabilité" valeur={vulnerabilite?.classe_vulnerabilite ? libelle(vulnerabilite.classe_vulnerabilite) : 'non évaluée'}
                 teinte={vulnerabilite?.score_vulnerabilite != null ? teinteVulnerabilite(vulnerabilite.score_vulnerabilite) : undefined} />
-              <Ligne libelle="Saisons en alerte sécheresse" valeur={pct(vulnerabilite?.freq_alerte_secheresse_pct)} detail="sur 1991-2020" />
-              <Ligne libelle="Séquence sèche de 15 jours" valeur={pct(vulnerabilite?.proba_sequence_seche_15j_pct)} detail="chance par saison" />
+              <Ligne libelle="Saisons trop sèches" valeur={pct(vulnerabilite?.freq_alerte_secheresse_pct)} detail="sur 1991-2020" />
+              <Ligne libelle="15 jours de suite sans pluie" valeur={pct(vulnerabilite?.proba_sequence_seche_15j_pct)} detail="risque à chaque saison" />
               <Ligne libelle={`Saison ${anneeObservee ?? ''} observée`} valeur={saison?.classe_saison ? libelle(saison.classe_saison) : 'non disponible'}
                 detail={saison?.anomalie_pluie_saison_pct != null ? `${nombre(saison.anomalie_pluie_saison_pct, { unite: '%', signe: true })} de pluie` : undefined} />
             </Lignes>
@@ -353,10 +353,10 @@ export default function Parcelle({ cadre, publier }: PropsMode) {
           <MethodeModele cibles={[{ modele: 'M1', tendance: a.tendance }, { modele: 'M4' }, { modele: 'M3', moment: 'FIN_MAI', culture: recolte?.culture, volet: 'rendement' }]}
             avertissements={[...(saisonDonnees?.avertissements ?? []), ...(semisDonnees?.avertissements ?? []), ...(recolteDonnees?.avertissements ?? [])]}>
             <p>Sol et risques sont des valeurs du département {departement.departement} (SoilGrids, CHIRPS) : elles ne décrivent pas votre parcelle au mètre près.</p>
-            <p>Le pourcentage d'une culture est la part des années (des 30 dernières années) où la saison des pluies couvre tout son cycle.</p>
+            <p>Le pourcentage d'une culture est la part des années (des 30 dernières années) où la pluie dure jusqu’à sa récolte.</p>
             <p>La fragilité est relative entre départements et indicative.</p>
             <p>{position ? `Position : ${position[1].toFixed(4)}° N, ${Math.abs(position[0]).toFixed(4)}° O.` : `Département choisi dans la liste (${departement.departement}), sans position précise du champ.`}</p>
-            <p>Les trois lignes « selon les estimations » viennent de estimations différents, de fiabilité différente : elles se lisent séparément. Semis et récolte portent sur la culture conseillée (celle choisie, sinon la mieux adaptée). Récolte : année difficile à bonne année, 8 chances sur 10, vue fin mai.</p>
+            <p>Les trois lignes « selon les estimations » viennent de prévisions différentes, plus ou moins fiables : elles se lisent séparément. Semis et récolte portent sur la culture conseillée (celle choisie, sinon la mieux adaptée). Récolte : année difficile à bonne année, 8 chances sur 10, vue fin mai.</p>
           </MethodeModele>
         </>
       } />
