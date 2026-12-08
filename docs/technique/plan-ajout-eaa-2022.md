@@ -1,6 +1,6 @@
 # Plan : ajouter la campagne 2022 et le fonio (Enquête agricole annuelle, DAPSA)
 
-08/12/2026. **Étapes 1 à 6 faites, en production le 08/12/2026** (`eaa_chargee: true`). Reste l'étape 7 (textes et API) et le rafraîchissement du cache de l'API.
+08/12/2026. **Étapes 1 à 7 faites, en production le 08/12/2026** (`eaa_chargee: true`). Reste à déployer l'API de l'étape 7, puis à rafraîchir son cache.
 
 ## But
 
@@ -128,6 +128,22 @@ Le modèle 3 n'en a pas besoin (il recalcule sa tendance sur les 10 campagnes pr
    AgroDistrib étendu au NPK 15-10-10 et 6-20-10, cas de démonstration passé au NPK 15-10-10
    (`docs/technique/rapport-comparaison-modeles.md`, section 5).
 7. **Textes** : « jusqu'en 2021 » → « jusqu'en 2022 », source « DAPSA, Enquête agricole annuelle 2022/23 » dans les écrans et le PDF.
+   **Fait (08/12/2026).**
+   - API, Observatoire (`api/cache/observatoire.py`) : la dernière campagne par département n'est plus écrite en dur. Elle
+     est lue dans le mart (2022 avec l'EAA, 2021 sans) et sert à la série, à la ligne « Nos données par département
+     s'arrêtent en … », à l'encadré de couverture (« fonio depuis 2017 ») et aux rappels. Le fonio ne figure plus parmi
+     les cultures sans données quand il est dans le mart. Rappel riz réécrit : pas de total 2021 ; 2022 complet au niveau
+     national. Sources : « Enquête agricole annuelle 2022/23 pour 2022 et le fonio ».
+   - API, prévisions (`api/schemas/previsions.py`) : `CONTROLE_HORS_ECHANTILLON` ajouté au contrat. **Sans ce
+     changement, le rafraîchissement du cache échoue** (erreur de contrat sur `PREVISION_RENDEMENT`, rechargée à
+     l'étape 6). Rappels : contrôle 2022 ; projections 2023-2035.
+   - Tests de l'API : jeu synthétique étendu à 2022 (EAA) et au fonio ; test de la dernière année lue dans le mart, avec
+     et sans 2022 ; test d'une ligne de contrôle servie.
+   - Application : page Données (« 1981-2022 », source EAA), marque « Comparée à la récolte observée », rappels de
+     fiabilité, valeur de repli 2022 de l'Observatoire. Le PDF de l'Observatoire reprend les textes de l'API.
+   - Documentation : `dbt/README.md`, `docs/rapport-observatoire.md`, `dataset/README.md`. Ce dernier précise que
+     les fichiers de `dataset/` (`python -m construction`) s'arrêtent toujours en 2021 : l'EAA n'est ajoutée que par
+     dbt dans Snowflake.
 
 ## Décisions à prendre
 

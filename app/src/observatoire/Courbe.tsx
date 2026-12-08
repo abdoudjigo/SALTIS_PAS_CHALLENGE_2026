@@ -1,7 +1,7 @@
 // Courbe longue 1981 → dernière année : somme des départements (DAPSA), rendement national FAOSTAT (série à part),
 // chiffres officiels (losanges or) et référence SSA du rendement (pointillé fin, étiquetée).
 // Règles : null = trou (jamais 0, jamais relié) ; rupture 2016 (superficie récoltée → semée) visible ;
-// ligne verticale « Nos données par département s'arrêtent en 2021 ». Aucune prévision.
+// ligne verticale « Nos données par département s'arrêtent en 2022 » (texte de l'API). Aucune prévision.
 import type { Ref } from 'react'
 import { CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { nombre } from '../lib/format'

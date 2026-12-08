@@ -28,6 +28,12 @@ def resultats_ml() -> dict[str, list[dict]]:
              proba_chute_pct=p, proba_chute_reference_pct=25.0, explication="cumul de juillet −30 %",
              rendement_fiable=False, alerte_fiable=c == "ARACHIDE")
         for t, p in ((KOLDA, 12.0), (SAINT_LOUIS, 41.0)) for c in ("ARACHIDE", "MIL (SOUNA)")
+    ] + [
+        # 2022 : contrôle hors échantillon, prévision jamais apprise comparée à la récolte observée (EAA)
+        ligne("prev_rendement", **KOLDA, **TRACE, culture="MIL (SOUNA)", annee=2022, moment_prevision="FIN_AOUT",
+              type_prevision="CONTROLE_HORS_ECHANTILLON", tendance_kg_ha=700.0, rendement_bas_kg_ha=450.0,
+              rendement_median_kg_ha=690.0, rendement_haut_kg_ha=900.0, proba_chute_pct=20.0, proba_chute_reference_pct=25.0,
+              explication=None, rendement_fiable=False, alerte_fiable=False, rendement_observe_kg_ha=640.0, chute_observee=False)
     ]
     semis = [
         ligne("semis", **t, **TRACE, annee=a, type_prevision="ANNEE_TYPE" if a is None else "RETROSPECTIVE_TEST", culture="ARACHIDE",
@@ -77,6 +83,13 @@ def test_rendement_et_alerte(client_ml):
     assert [d["proba_chute_pct"] for d in alerte] == [41.0, 41.0, 12.0, 12.0]  # du plus risqué au moins risqué
     mil = client_ml.get(f"{V1}/alerte-recolte/2012", params={"culture": "mil (souna)", "moment": "FIN_JUILLET"}).json()
     assert {d["culture"] for d in mil["donnees"]} == {"MIL (SOUNA)"}
+
+
+def test_controle_hors_echantillon_servi(client_ml):
+    corps = client_ml.get(f"{V1}/rendement/SEN.7.1_1/2022").json()
+    assert [d["type_prevision"] for d in corps["donnees"]] == ["CONTROLE_HORS_ECHANTILLON"]
+    assert corps["donnees"][0]["rendement_observe_kg_ha"] == 640.0
+    assert any("CONTROLE_HORS_ECHANTILLON (2022)" in a for a in corps["meta"]["avertissements"])
 
 
 def test_semis_annee_type_et_carte(client_ml):

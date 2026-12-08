@@ -15,7 +15,7 @@ export default function Donnees() {
             ['Pluie par jour et par période de 10 jours', 'CHIRPS (Climate Hazards Center, Université de Californie à Santa Barbara)', '1981-2025'],
             ['Climat (températures, évaporation, humidité du sol)', 'NASA POWER', '1981-2025'],
             ['Sols (texture, pH, réserve en eau, carbone)', 'SoilGrids (ISRIC)', '—'],
-            ['Rendements et superficies par département', 'DAPSA, Ministère de l\'Agriculture, via HarvestStat et FEWS NET', '1981-2021'],
+            ['Rendements et superficies par département', 'DAPSA, Ministère de l\'Agriculture, via HarvestStat et FEWS NET ; Enquête agricole annuelle 2022/23 pour 2022 et le fonio', '1981-2022'],
             ['Rendements nationaux', 'FAOSTAT (FAO)', '—'],
             ['Températures des océans (El Niño, Atlantique)', 'NOAA', '1981-2026'],
             ['Doses d\'engrais et de semences (à confirmer)', 'IFDC-CORAF, catalogue des Paquets d\'Intrants Agricoles ; fiches variétales ISRA', '—'],
@@ -38,7 +38,7 @@ export default function Donnees() {
 
       <Partie titre="Limites connues">
         <ul className="list-disc space-y-2 pl-5">
-          <li>Les récoltes par département s'arrêtent en 2021 et changent de définition en 2016 (superficie récoltée, puis superficie semée).</li>
+          <li>Les récoltes par département s'arrêtent en 2022 et changent de définition en 2016 (superficie récoltée, puis superficie semée). Le fonio n'est suivi que dans 5 à 8 départements.</li>
           <li>Les doses d'engrais validées manquent pour la plupart des cultures : elles sont attendues de l'ISRA. L'application affiche « dose à saisir ».</li>
           <li>Keur Massar, créé en 2021, est compté avec Pikine pour le Cadre harmonisé.</li>
           <li>La carte de l'eau de surface s'arrête en 2021 : les retenues récentes peuvent manquer ; les nappes donnent un ordre de grandeur par département, pas l'emplacement d'un forage.</li>
