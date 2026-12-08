@@ -527,12 +527,14 @@ AV_PREV_TENDANCE = [
 AV_RENDEMENT = [
     "Gain faible : la prévision ne bat la référence que là où alerte_fiable ou rendement_fiable est vrai.",
     "Ailleurs, présenter la fourchette comme la récolte habituelle du département, pas comme une prévision de l'année.",
-    "PROJECTION_NON_EVALUEE (2022-2026) : invérifiable, modèle appris sur des superficies récoltées (≤ 2015).",
+    "CONTROLE_HORS_ECHANTILLON (2022) : jamais appris, comparé à la récolte observée (Enquête agricole annuelle, superficies semées).",
+    "PROJECTION_NON_EVALUEE (2023-2035) : invérifiable, modèle appris sur des superficies récoltées (≤ 2015).",
 ]
 AV_ALERTE = [
     "Classement relatif des départements à surveiller ; prévision de l'année seulement là où alerte_fiable est vrai.",
     "Chute = rendement sous 80 % de la tendance (moyenne des 10 campagnes précédentes).",
-    "PROJECTION_NON_EVALUEE (2022-2026) : invérifiable.",
+    "CONTROLE_HORS_ECHANTILLON (2022) : jamais appris, comparé à la récolte observée.",
+    "PROJECTION_NON_EVALUEE (2023-2035) : invérifiable.",
 ]
 AV_SEMIS = [
     "Seuils à valider avec les agronomes : pluie de semis ≥ 20 mm, décade sèche < 10 mm, fin de cycle − 20 jours.",

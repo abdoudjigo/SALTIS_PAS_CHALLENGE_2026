@@ -33,3 +33,9 @@ vars:
   # et le test geo_departements_correspondance. latitude et longitude viennent
   # du seed ref_departements, indépendamment de cette variable.
   geo_departements_charge: false
+
+  # Passer à true une fois SALTIS.RAW.C_RENDEMENTS_EAA_DEPARTEMENT chargée (Enquête agricole annuelle, DAPSA ;
+  # snowflake/50_rendements_eaa_raw.sql puis ingestion/collecte/rendements_eaa/charger_snowflake.py --confirmer) :
+  # active stg_rendements_eaa, la campagne 2022 et le fonio dans stg_rendements, et le test
+  # rendements_eaa_valeurs_valides. Plan : docs/technique/plan-ajout-eaa-2022.md. Chargée le 08/12/2026.
+  eaa_chargee: true

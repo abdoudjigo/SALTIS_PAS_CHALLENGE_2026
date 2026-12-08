@@ -222,7 +222,7 @@ export default function Climat45() {
 
   // ---- Filtres (dans l'URL : vue partageable)
   const derniereObs = Math.min(filtres?.annees[filtres.annees.length - 1] ?? 2024, 2025)
-  const annee = ANNEES.includes(Number(params.get('annee'))) ? Number(params.get('annee')) : Math.min(derniereObs, filtres?.derniere_annee_departements ?? 2021)
+  const annee = ANNEES.includes(Number(params.get('annee'))) ? Number(params.get('annee')) : Math.min(derniereObs, filtres?.derniere_annee_departements ?? 2022)
   const regions = (filtres?.zones ?? []).filter((z) => z.niveau === 'REGION').sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
   const region = regions.find((z) => z.code === params.get('region')) ?? null
   const departements = (filtres?.zones ?? []).filter((z) => z.niveau === 'DEPARTEMENT' && (!region || z.code_region === region.code)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
@@ -261,7 +261,7 @@ export default function Climat45() {
     queryFn: () => sansErreur(api.observatoire.serie(codeCulture(culture!.culture), 'rendement', zone!.code)),
     enabled: Boolean(culture && zone) && servie(culture), staleTime: UNE_HEURE,
   })
-  const anneeClassement = Math.min(annee, filtres?.derniere_annee_departements ?? 2021)
+  const anneeClassement = Math.min(annee, filtres?.derniere_annee_departements ?? 2022)
   const topQ = useQuery({
     queryKey: ['obs', 'classement', anneeClassement, culture && codeCulture(culture.culture), 'production'],
     queryFn: () => sansErreur(api.observatoire.classement(anneeClassement, codeCulture(culture!.culture), 'production')),
@@ -336,7 +336,7 @@ export default function Climat45() {
 
   const sources = {
     pluie: "Pluie : CHIRPS 1981-2025, moyenne des départements du lieu choisi. Couleur : écart avec une année normale (1991-2020).",
-    rendement: `Rendement : ${serieQ.data?.meta.source ?? NON_DISPONIBLE}, par département jusqu'en ${filtres?.derniere_annee_departements ?? 2021}${zone?.niveau === 'PAYS' ? ' ; FAOSTAT pour le pays' : ''}.`,
+    rendement: `Rendement : ${serieQ.data?.meta.source ?? NON_DISPONIBLE}, par département jusqu'en ${filtres?.derniere_annee_departements ?? 2022}${zone?.niveau === 'PAYS' ? ' ; FAOSTAT pour le pays' : ''}.`,
     cultures: `Production : ${indicQ.find((q) => q.data)?.data?.meta.source ?? NON_DISPONIBLE}, ${annee}.`,
     top: `Classement : ${topQ.data?.meta.source ?? NON_DISPONIBLE}, ${anneeClassement}.`,
   }

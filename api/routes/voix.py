@@ -263,14 +263,22 @@ async def parler_wolof(request: Request, t: TexteWolof):
     else:
         raise ErreurApi(503, "voix_indisponible", "La voix wolof n'est pas installée sur ce serveur. Le texte wolof reste lisible.",
                         "Installer requirements-voix.txt (voir voix/README.md).")
-    if audio:
-        _garder(fichier, audio, request.app.state.parametres.voix_cache_max_fichiers)
+    if audio:  # tri des fichiers gardés et écriture : hors de la boucle de l'API
+        await asyncio.to_thread(_garder, fichier, audio, request.app.state.parametres.voix_cache_max_fichiers)
     if not audio:
         raise ErreurApi(503, "voix_indisponible", "La voix wolof n'a pas pu être produite. Réessayez dans un instant.")
     return {"audio_wo_base64": audio}
 
 
 # ---- Voix française des guides (Piper) -------------------------------------------------------------------------
+def _garder_fr(fichier: Path, audio: bytes, maxi: int) -> None:
+    CACHE_VOIX.mkdir(parents=True, exist_ok=True)
+    gardes = sorted(CACHE_VOIX.glob("fr-*.wav"), key=lambda f: f.stat().st_mtime)
+    for vieux in gardes[: max(0, len(gardes) - maxi + 1)]:
+        vieux.unlink(missing_ok=True)
+    fichier.write_bytes(audio)
+
+
 TEXTE_FR_MAX = 400  # une phrase : le front découpe (lecture.ts, decouper)
 _francais = asyncio.Semaphore(2)
 # Une voix française déjà dite ne change jamais : le navigateur la garde, et le serveur aussi (disque)
@@ -310,9 +318,5 @@ async def parler_francais(request: Request, texte: Annotated[str, Query(min_leng
     if not audio:
         raise ErreurApi(503, "voix_indisponible", "La voix française n'a pas pu être produite.")
     if p.voix_cache_max_fichiers > 0:
-        CACHE_VOIX.mkdir(parents=True, exist_ok=True)
-        gardes = sorted(CACHE_VOIX.glob("fr-*.wav"), key=lambda f: f.stat().st_mtime)
-        for vieux in gardes[: max(0, len(gardes) - p.voix_cache_max_fichiers + 1)]:
-            vieux.unlink(missing_ok=True)
-        fichier.write_bytes(audio)
+        await asyncio.to_thread(_garder_fr, fichier, audio, p.voix_cache_max_fichiers)
     return Response(audio, media_type="audio/wav", headers=ENTETES_FR)

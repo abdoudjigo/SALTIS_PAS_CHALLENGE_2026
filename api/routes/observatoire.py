@@ -39,7 +39,7 @@ Zone = Annotated[
     Query(min_length=3, max_length=20, description="`SEN` (pays), code région (`SEN.4_1`) ou code département (`SEN.4.2_1`)",
           openapi_examples={"pays": {"summary": "Pays", "value": "SEN"}, "kaffrine": {"summary": "Kaffrine (département)", "value": "SEN.4.2_1"}}),
 ]
-Annee = Annotated[int, Query(ge=1981, le=2024, description="Année (campagne agricole) : 1981-2021 par département, FAOSTAT jusqu'en 2024")]
+Annee = Annotated[int, Query(ge=1981, le=2024, description="Année (campagne agricole) : 1981-2022 par département, FAOSTAT jusqu'en 2024")]
 IndicateurRequis = Annotated[Indicateur, Query(description="production (t), surface (ha) ou rendement (kg/ha)")]
 
 
@@ -58,7 +58,7 @@ def _culture(index: Index, texte: str) -> str:
     if len(trouvees) != 1:
         if normaliser(texte) in ("OIGNON", "FONIO"):
             raise ErreurApi(404, "culture_sans_donnees", f"Culture « {texte} » : pas de données disponibles.",
-                            "Oignon, fonio : pas de données disponibles")
+                            "Liste des cultures servies : GET /api/v1/observatoire/filtres")
         raise ErreurApi(404, "culture_inconnue", f"Culture « {texte} » inconnue dans l'Observatoire.",
                         "Liste : GET /api/v1/observatoire/filtres (" + ", ".join(index.cultures_observatoire) + ")")
     return trouvees[0]
@@ -77,7 +77,7 @@ def _zone(index: Index, culture: str, zone: str) -> str:
                   summary="Filtres : cultures avec années couvertes, années, zones, encadré de couverture")
 async def filtres(request: Request):
     """Cultures avec leurs années couvertes et leur mention (sésame : « données jusqu'en 2016 »), cultures sans données
-    (oignon, fonio), toutes les années, zones (pays, régions, départements), lignes de l'encadré « Couverture des données »
+    (oignon ; fonio sans l'Enquête agricole annuelle), toutes les années, zones (pays, régions, départements), lignes de l'encadré « Couverture des données »
     et sources."""
     return await servir(request, cles.obs_filtres(), _disponible)
 
@@ -99,11 +99,11 @@ async def indicateurs(request: Request, annee: Annee, culture: CultureObligatoir
 
 
 @observatoire.get("/serie", response_model=Reponse[SerieObservatoireReponse], responses=ERREURS,
-                  summary="Série 1981-2021 d'une zone, série FAOSTAT séparée, points officiels")
+                  summary="Série 1981-2022 d'une zone, série FAOSTAT séparée, points officiels")
 async def serie(request: Request, culture: CultureObligatoire, indicateur: IndicateurRequis, zone: Zone = "SEN"):
-    """Série par département, région ou pays (1981-2021, `null` quand il n'y a pas de donnée, jamais d'interpolation), le
+    """Série par département, région ou pays (1981-2022, `null` quand il n'y a pas de donnée, jamais d'interpolation), le
     rendement national FAOSTAT dans `serie_faostat` (série distincte), les chiffres officiels 2019 et 2023 et les rendements
-    de référence de la SSA dans `points_officiels` (pays seulement), et `derniere_annee_departements` (2021)."""
+    de référence de la SSA dans `points_officiels` (pays seulement), et `derniere_annee_departements` (2022)."""
     etat = {}
 
     def valider(index: Index) -> None:

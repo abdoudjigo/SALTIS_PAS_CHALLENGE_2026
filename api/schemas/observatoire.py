@@ -1,4 +1,4 @@
-"""Observatoire Sénégal 2050 : séries de production, superficie et rendement (1981-2021), rendement national FAOSTAT
+"""Observatoire Sénégal 2050 : séries de production, superficie et rendement (1981-2022), rendement national FAOSTAT
 (série distincte) et objectifs officiels. Aucune prévision.
 
 Règles : mesure absente = null (jamais 0) ; région et pays = somme des départements attendus ; rendement = production x 1000
@@ -13,7 +13,7 @@ from .commun import Modele
 Indicateur = Literal["production", "surface", "rendement"]
 UNITES: dict[str, str] = {"production": "t", "surface": "ha", "rendement": "kg/ha"}
 LIBELLES_INDICATEURS: dict[str, str] = {"production": "Production", "surface": "Superficie", "rendement": "Rendement"}
-DERNIERE_ANNEE_DEPARTEMENTS = 2021
+DERNIERE_ANNEE_DEPARTEMENTS = 2022  # par défaut ; le cache la lit dans le mart (2021 sans l'Enquête agricole annuelle)
 PREMIERE_ANNEE = 1981
 MESSAGE_SANS_OBJECTIF = "Pas d'objectif chiffré dans la SSA 2025-2034"
 MESSAGE_OBJECTIF_NATIONAL = (
@@ -69,7 +69,7 @@ class ObjectifObservatoire(Modele):
 
 class CultureObservatoire(BaseModel):
     culture: str
-    annees_couvertes: list[int] = Field(description="Années avec au moins une valeur par département (1981-2021)")
+    annees_couvertes: list[int] = Field(description="Années avec au moins une valeur par département (1981-2022)")
     premiere_annee: int
     derniere_annee: int
     mention: str | None = Field(None, description="Ex. « données jusqu'en 2016 » (sésame)")
@@ -86,7 +86,7 @@ class ZoneObservatoire(BaseModel):
 
 class FiltresObservatoire(BaseModel):
     cultures: list[CultureObservatoire]
-    sans_donnees: list[str] = Field(description="Cultures sans aucune donnée (oignon, fonio)")
+    sans_donnees: list[str] = Field(description="Cultures sans aucune donnée (oignon ; fonio tant que l'Enquête agricole annuelle n'est pas chargée)")
     mention_sans_donnees: str
     annees: list[int] = Field(description="Toutes les années proposées (1981-2024) ; voir `annees_couvertes` par culture")
     derniere_annee_departements: int
@@ -179,7 +179,7 @@ class SerieObservatoireReponse(BaseModel):
     derniere_annee_departements: int = DERNIERE_ANNEE_DEPARTEMENTS
     mention_arret: str = Field(description="Texte de la ligne verticale")
     rupture_type_superficie: int = Field(2016, description="Superficie récoltée jusqu'en 2015, semée ensuite : rendement 2016+ non comparable")
-    points: list[PointSerie] = Field(description="1981-2021, une ligne par année ; valeur null si non disponible (pas d'interpolation)")
+    points: list[PointSerie] = Field(description="1981 à `derniere_annee_departements` (2022), une ligne par année ; valeur null si non disponible (pas d'interpolation)")
     serie_faostat: list[FaostatPoint] = Field(description="Rendement national FAOSTAT, série distincte (vide hors pays et hors rendement)")
     note_faostat: str | None = None
     reference_rendement: ReferenceRendement | None = Field(None, description="Ligne de référence du rendement (SSA, tableau 8, moyenne africaine), pays et rendement seulement")

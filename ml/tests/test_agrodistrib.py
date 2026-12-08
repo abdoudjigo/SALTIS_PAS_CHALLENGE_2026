@@ -6,7 +6,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from ml.agrodistrib.moteur import STATUT_SAISIE, au_prorata, proposer_scenarios
+from ml.agrodistrib.moteur import (
+    INTRANTS,
+    STATUT_SAISIE,
+    au_prorata,
+    proposer_scenarios,
+)
 
 RACINE = Path(__file__).resolve().parents[2]
 COPIE = RACINE / "ml" / "donnees" / "mart_territoires_agrodistrib.parquet"
@@ -112,6 +117,15 @@ def test_entrees_refusees(args, message):
         proposer_scenarios(territoires_exemple(), **{**base, **args})
 
 
+def test_tous_les_produits_des_formules_sont_repartissables():
+    """Les produits des formules d'engrais de dbt (doses PIA comprises) ont chacun leur colonne de besoin dans le moteur."""
+    import re
+    sql = (RACINE / "dbt" / "models" / "marts" / "fact_besoin_reference.sql").read_text(encoding="utf-8")
+    produits = re.search(r"produits_formule = \[([^\]]*)\]", sql).group(1)
+    attendus = set(re.findall(r"'([A-Z0-9_]+)'", produits))
+    assert attendus and attendus <= set(INTRANTS), sorted(attendus - set(INTRANTS))
+
+
 def test_prorata_plafonne_redistribue():
     x = au_prorata(np.array([10.0, 100.0]), np.array([1000.0, 1.0]), 50)
     assert x == pytest.approx([10, 40])
@@ -121,24 +135,24 @@ def test_prorata_plafonne_redistribue():
 
 @pytest.mark.skipif(not COPIE.exists(), reason="copie locale de MART_TERRITOIRES_AGRODISTRIB absente")
 def test_reproduit_la_comparaison_du_rapport():
-    """20 000 t de NPK pour le mil : mêmes quantités que ml/comparaison/agrodistrib.py."""
-    r = proposer_scenarios(pd.read_parquet(COPIE), "NPK_15_15_15", ["MIL (SOUNA)"], 20_000)
+    """20 000 t de NPK 15-10-10 (formule PIA) pour le mil : mêmes quantités que ml/comparaison/agrodistrib.py."""
+    r = proposer_scenarios(pd.read_parquet(COPIE), "NPK_15_10_10", ["MIL (SOUNA)"], 20_000)
     reference = pd.read_csv(SORTIES / "comparaison_agrodistrib_departements.csv").set_index("code_departement")
     correspondance = {"Équité": "Prorata pondéré par la vulnérabilité",
                       "Rendement": "Prorata pondéré par la valeur indicative",
                       "Équilibré": "Prorata multicritère (valeur et vulnérabilité)"}
     for scenario, methode in correspondance.items():
         d = r.departements[r.departements.scenario == scenario].set_index("code_departement")
-        assert len(d) == 41
+        assert len(d) == len(reference) == 32
         ecart = (d.quantite_proposee_t - reference.loc[d.index, methode]).abs()
         assert ecart.max() < 0.051, scenario                    # la référence est arrondie à 0,1 t
-    # Indicateurs : moyennes et Gini identiques. Les gains de la comparaison partent de moyennes
-    # déjà arrondies à 3 décimales ; le moteur les calcule sans arrondi (écart ≤ 0,2 point).
+    # Indicateurs : moyennes, Gini et gains identiques (les deux calculent les gains sur des moyennes non arrondies
+    # depuis le 08/12/2026 ; avant, la comparaison partait de moyennes arrondies, d'où des écarts de 0,1 à 0,3 point).
     comparaison = pd.read_csv(SORTIES / "comparaison_agrodistrib.csv").set_index("methode")
     for scenario, methode in correspondance.items():
         s, c = r.scenarios.set_index("scenario").loc[scenario], comparaison.loc[methode]
         for col in ["gini_couverture", "vulnerabilite_moyenne_d_une_tonne", "valeur_indicative_d_une_tonne"]:
             assert s[col] == pytest.approx(c[col], abs=1e-9), (scenario, col)
         for col in ["gain_ciblage_vulnerabilite_pct", "gain_valeur_indicative_pct"]:
-            assert s[col] == pytest.approx(c[col], abs=0.3), (scenario, col)
+            assert s[col] == pytest.approx(c[col], abs=1e-9), (scenario, col)
     assert not r.departements.critere_impute.notna().any()

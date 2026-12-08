@@ -13,9 +13,9 @@ from .conftest import service_test
 from .donnees_test import KOLDA, SAINT_LOUIS, ligne, marts_synthetiques
 
 V1 = "/api/v1/observatoire"
-MIL, RIZ, SESAME = "MIL (SOUNA)", "RIZ (IRRIGUÉ)", "SÉSAME"
+MIL, RIZ, SESAME, FONIO = "MIL (SOUNA)", "RIZ (IRRIGUÉ)", "SÉSAME", "FONIO"
 DEPARTEMENTS = {KOLDA["code_departement"]: KOLDA, SAINT_LOUIS["code_departement"]: SAINT_LOUIS}
-SRC_DEP = "FEWS NET (DAPSA/ANSD)"
+SRC_DEP, SRC_EAA = "FEWS NET (DAPSA/ANSD)", "EAA_DAPSA"  # 2022 : Enquête agricole annuelle
 
 
 def _dep(culture, code, annee, production, surface, **plus):
@@ -25,18 +25,19 @@ def _dep(culture, code, annee, production, surface, **plus):
     return ligne("observatoire_series", niveau="DEPARTEMENT", code_zone=code, zone=t["departement"], code_region=t["code_region"],
                  region=t["region"], culture=culture, campagne_agricole=annee, production_t=production, superficie_ha=surface,
                  rendement_kg_ha=rendement, nb_departements_observes=int(deux), nb_departements_attendus=1, est_complet=deux,
-                 type_superficie="récoltée" if annee <= 2015 else "semée", serie="DAPSA", source=SRC_DEP, **plus)
+                 type_superficie="récoltée" if annee <= 2015 else "semée", serie="DAPSA",
+                 source=SRC_EAA if annee == 2022 or culture == FONIO else SRC_DEP, **plus)
 
 
 def _agreger(deps, attendus_pays=2):
-    """Même règle que mart_observatoire_series : somme des départements ayant production et surface ; riz 2021 arrêté."""
+    """Même règle que mart_observatoire_series : somme des départements ayant production et surface ; riz 2021 sans total."""
     lignes = []
     cles = {(d["culture"], d["campagne_agricole"]) for d in deps}
     for culture, annee in sorted(cles):
         membres = [d for d in deps if (d["culture"], d["campagne_agricole"]) == (culture, annee) and d["nb_departements_observes"] == 1]
         if not membres:
             continue
-        ferme = culture == RIZ and annee >= 2021
+        ferme = culture == RIZ and annee == 2021
         for niveau, code, nom, groupe, attendus in [("PAYS", "SEN", "Sénégal", membres, attendus_pays)] + [
             ("REGION", t["code_region"], t["region"], [m for m in membres if m["code_region"] == t["code_region"]], 1)
             for t in DEPARTEMENTS.values()
@@ -51,26 +52,28 @@ def _agreger(deps, attendus_pays=2):
                 rendement_kg_ha=None if ferme else p * 1000 / s, nb_departements_observes=len(groupe),
                 nb_departements_attendus=attendus, est_complet=(len(groupe) == attendus) and not ferme,
                 type_superficie="récoltée" if annee <= 2015 else "semée", serie="DAPSA",
-                source=f"Somme des départements attendus, {SRC_DEP}",
-                note="Total arrêté en 2020 : riz 2021 incomplet" if ferme else (f"Total partiel : {len(groupe)} départements sur {attendus} attendus" if len(groupe) < attendus else None)))
+                source=f"Somme des départements attendus, {membres[0]['source']}",
+                note="Total non publié : riz 2021 incomplet (saison irriguée probablement manquante)" if ferme else (f"Total partiel : {len(groupe)} départements sur {attendus} attendus" if len(groupe) < attendus else None)))
     return lignes
 
 
 def series():
     deps = []
-    for annee in range(2010, 2022):
+    for annee in range(2010, 2023):
         for i, code in enumerate(DEPARTEMENTS):
             if annee == 2015 and i == 1:
                 continue  # Saint-Louis absent en 2015 : total incomplet
             deps.append(_dep(MIL, code, annee, 1000.0 + 100 * i + 10 * (annee - 2010), 2000.0 - 1500 * i))
-            deps.append(_dep(RIZ, code, annee, 5000.0 + 10 * (annee - 2010), 1500.0 + 25 * i))
+            if not (annee == 2022 and i == 1):  # riz 2022 (EAA) : Saint-Louis absent, total partiel
+                deps.append(_dep(RIZ, code, annee, 5000.0 + 10 * (annee - 2010), 1500.0 + 25 * i))
+    deps += [_dep(FONIO, KOLDA["code_departement"], a, 300.0 + a - 2017, 500.0) for a in range(2017, 2023)]  # fonio : EAA, depuis 2017
     deps.append(_dep(MIL, SAINT_LOUIS["code_departement"], 2008, 900.0, None))  # production sans superficie : rendement null
     deps.append(_dep(SESAME, KOLDA["code_departement"], 2016, 40.0, 60.0))
     faostat = [ligne("observatoire_series", niveau="PAYS", code_zone="SEN", zone="Sénégal", culture=MIL, campagne_agricole=a,
                      rendement_kg_ha=Decimal("1253.3") if a == 2023 else Decimal(str(900 + a - 2015)), serie="FAOSTAT", source="FAOSTAT",
                      note="Rendement national seul")
                for a in range(2010, 2025)]
-    return deps + _agreger([d for d in deps if d["culture"] in (MIL, RIZ)]) + faostat
+    return deps + _agreger([d for d in deps if d["culture"] in (MIL, RIZ, FONIO)]) + faostat
 
 
 def objectifs():
@@ -144,10 +147,12 @@ def test_filtres_couverture_et_mentions(obs):
     cultures = {c["culture"]: c for c in f["cultures"]}
     assert cultures[SESAME]["mention"] == "données jusqu'en 2016" and cultures[SESAME]["a_totaux"] is False
     assert cultures[MIL]["mention"] is None and cultures[MIL]["a_totaux"] is True
-    assert cultures[MIL]["annees_couvertes"][0] == 2008 and cultures[MIL]["annees_couvertes"][-1] == 2021
+    assert cultures[MIL]["annees_couvertes"][0] == 2008 and cultures[MIL]["annees_couvertes"][-1] == 2022
     assert cultures[MIL]["faostat_annees"][-1] == 2024
-    assert f["sans_donnees"] == ["OIGNON", "FONIO"] and f["mention_sans_donnees"] == "Oignon, fonio : pas de données disponibles"
-    assert f["derniere_annee_departements"] == 2021 and 2024 in f["annees"]
+    assert f["sans_donnees"] == ["OIGNON"] and f["mention_sans_donnees"] == "Oignon : pas de données disponibles"
+    assert f["derniere_annee_departements"] == 2022 and 2024 in f["annees"]
+    assert cultures[FONIO]["premiere_annee"] == 2017 and cultures[FONIO]["mention"] is None
+    assert any("de 1981 à 2022 (fonio depuis 2017)" in ligne_ for ligne_ in f["couverture"])
     assert {z["niveau"] for z in f["zones"]} == {"PAYS", "REGION", "DEPARTEMENT"}
     assert any("FAOSTAT" in ligne_ for ligne_ in f["couverture"])
 
@@ -195,7 +200,7 @@ def test_total_incomplet_signale(obs):
 
 def test_valeur_absente_est_null_pas_zero(obs):
     i = indicateur(obs, 2023, "mil", "SEN", "production")
-    assert i["valeur"] is None and i["derniere_annee_disponible"] == 2021 and i["source"] is None
+    assert i["valeur"] is None and i["derniere_annee_disponible"] == 2022 and i["source"] is None
     assert i["variation_n1_pct"] is None and i["ecart_moyenne_10_ans_pct"] is None
     saint_louis = SAINT_LOUIS["code_departement"]
     assert indicateur(obs, 2015, "mil", saint_louis, "production")["valeur"] is None  # département absent cette année-là
@@ -251,18 +256,47 @@ def test_riz_national_2021_null_departements_visibles_incomplets(obs):
     assert dep["valeur"] is not None and dep["source"]
     serie = donnees(obs, "serie", culture="riz", zone="SEN", indicateur="production")
     p2021 = next(p for p in serie["points"] if p["annee"] == 2021)
-    assert p2021["valeur"] is None and "arrêté" in p2021["note"]
+    assert p2021["valeur"] is None and "non publié" in p2021["note"]
     avert = obs.get(f"{V1}/serie", params={"culture": "riz", "zone": "SEN", "indicateur": "production"}).json()["meta"]["avertissements"]
-    assert any("Riz" in a and "2020" in a for a in avert)
+    assert any("Riz" in a and "2021" in a and "2022" in a for a in avert)
+
+
+def test_campagne_2022_et_fonio_de_l_eaa(obs):
+    """2022 et le fonio viennent de l'Enquête agricole annuelle : servis avec leur source, totaux partiels signalés."""
+    riz = indicateur(obs, 2022, "riz", "SEN", "production")
+    assert riz["valeur"] == pytest.approx(5120.0) and riz["est_complet"] is False and "partiel" in riz["note"]
+    assert "EAA_DAPSA" in riz["source"]
+    mil = indicateur(obs, 2022, "mil", KOLDA["code_departement"], "production")
+    assert mil["source"] == SRC_EAA and mil["type_superficie"] == "semée"
+    fonio = donnees(obs, "serie", culture="fonio", zone="SEN", indicateur="production")
+    valeurs = {p["annee"]: p["valeur"] for p in fonio["points"]}
+    assert valeurs[2016] is None and valeurs[2017] == pytest.approx(300.0) and valeurs[2022] == pytest.approx(305.0)
+    assert all(p["est_complet"] is False for p in fonio["points"] if p["valeur"] is not None)  # Saint-Louis attendu, absent
+
+
+def test_derniere_annee_lue_dans_le_mart():
+    """Sans l'Enquête agricole annuelle (eaa_chargee faux), le mart s'arrête en 2021 : l'API suit, sans rien coder en dur."""
+    marts = marts_observatoire()
+    marts["observatoire_series"] = [x for x in marts["observatoire_series"]
+                                    if x["culture"] != FONIO and not (x["serie"] == "DAPSA" and x["campagne_agricole"] == 2022)]
+    s = service_test(lecteur=lambda: marts)
+    asyncio.run(s.precharger("test"))
+    with TestClient(creer_app(s.p, s)) as c:
+        f = donnees(c, "filtres")
+        assert f["derniere_annee_departements"] == 2021 and f["sans_donnees"] == ["OIGNON", "FONIO"]
+        assert f["mention_sans_donnees"] == "Oignon, fonio : pas de données disponibles"
+        s_ = donnees(c, "serie", culture="mil", zone="SEN", indicateur="production")
+        assert s_["points"][-1]["annee"] == 2021 and s_["mention_arret"].endswith("2021")
+        assert c.get(f"{V1}/serie", params={"culture": "fonio", "indicateur": "production"}).json()["erreur"]["code"] == "culture_sans_donnees"
 
 
 def test_faostat_serie_distincte_jamais_additionnee(obs):
     s = donnees(obs, "serie", culture="mil", zone="SEN", indicateur="rendement")
-    assert s["derniere_annee_departements"] == 2021 and "2021" in s["mention_arret"]
-    assert [p["annee"] for p in s["points"]][0] == 1981 and [p["annee"] for p in s["points"]][-1] == 2021
+    assert s["derniere_annee_departements"] == 2022 and "2022" in s["mention_arret"]
+    assert [p["annee"] for p in s["points"]][0] == 1981 and [p["annee"] for p in s["points"]][-1] == 2022
     assert [p["annee"] for p in s["serie_faostat"]][-1] == 2024
     assert all(f["source"] == "FAOSTAT" for f in s["serie_faostat"])
-    assert all(p["annee"] <= 2021 and p["source"] != "FAOSTAT" for p in s["points"])  # aucune valeur FAOSTAT dans les points DAPSA
+    assert all(p["annee"] <= 2022 and p["source"] != "FAOSTAT" for p in s["points"])  # aucune valeur FAOSTAT dans les points DAPSA
     dapsa_2021 = next(p for p in s["points"] if p["annee"] == 2021)["valeur"]
     fao_2021 = next(f for f in s["serie_faostat"] if f["annee"] == 2021)["rendement_kg_ha"]
     assert dapsa_2021 != fao_2021

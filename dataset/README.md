@@ -42,7 +42,7 @@ Colonnes d'identification communes : `code_departement` (identifiant GADM, ex. `
 | Prévisions saisonnières | ⚠️ variables prêtes, pas encore de modèle | entraîner un modèle sur `a_predicteurs_saisonniers.csv` |
 | Adéquation des cultures (cycle, eau) | ✅ par culture et durée de cycle | — |
 | Variétés de semences (cycle, tolérance à la sécheresse) | ⚠️ 3 variétés documentées (riz Sahel 177, mil sanio, mil souna) | catalogue officiel des variétés (DISEM / ISRA) |
-| Rendements et facteurs limitants | ✅ par département 1960–2021 (DAPSA via HarvestStat et FEWS NET) | campagnes après 2021 (DAPSA) |
+| Rendements et facteurs limitants | ✅ par département 1960–2021 (DAPSA via HarvestStat et FEWS NET) ; 2022 et fonio dans Snowflake seulement (Enquête agricole annuelle) | campagnes après 2022 (DAPSA) |
 | Doses d'engrais | ⚠️ mil (toutes zones), riz irrigué de la vallée (documentés), maïs et sorgho de la vallée (non vérifiés) | arachide, niébé, sésame, coton, maraîchage… : fiches ISRA / ANCAR |
 | Doses de semis | ⚠️ riz irrigué seulement (40 kg/ha) | fiches ISRA / ANCAR, DISEM |
 | Stocks d'intrants | ❌ modèle de table vide | organisations (ONG, services de l'État) |
@@ -218,5 +218,5 @@ Une ligne par département et scénario : `quantite_disponible_nationale_t`, `be
   - Faye et al. (2020), *European Scientific Journal* 16(13) : riz irrigué à Matam (pratique vulgarisée, dose de semis, variété Sahel 177).
 
   Ce sont des essais locaux. La dose du mil, établie pour le mil sanio de Basse Casamance, est appliquée faute de mieux aux autres zones et reste à confirmer pour le mil souna. Les tables sont structurées pour recevoir le reste des références, à faire valider par l'ISRA et l'ANCAR.
-- **Rendements** : statistiques DAPSA jusqu'en 2021, superficie semée (et non récoltée) après 2015.
+- **Rendements** : statistiques DAPSA jusqu'en 2021 dans ces fichiers, superficie semée (et non récoltée) après 2015. La campagne 2022 et le fonio (Enquête agricole annuelle 2022/23) sont ajoutés par dbt dans Snowflake (`stg_rendements_eaa`), pas par `python -m construction`.
 - **Prévision saisonnière** : les variables sont prêtes, le modèle reste à construire. En attendant, la plateforme peut s'appuyer sur la climatologie (probabilités 1991–2020) et sur les prévisions publiées chaque année (PRESASS d'AGRHYMET, ANACIM).

@@ -25,7 +25,34 @@ models:
   - name: stg_facteurs_limitants
     description: Facteurs limitants par zone agroécologique et par culture.
   - name: stg_rendements
-    description: Rendements agricoles par département, culture et année.
+    description: >
+      Rendements agricoles par département, culture et année (RAW.C_RENDEMENTS_DEPARTEMENT). Si eaa_chargee
+      vaut true : campagne 2022 et fonio pris dans l'Enquête agricole annuelle (source_rendement = 'EAA_DAPSA').
+  - name: stg_rendements_eaa
+    description: >
+      Enquête agricole annuelle (DAPSA) par département × campagne × culture, 2017-2022, valeurs de RAW
+      inchangées. Actif si eaa_chargee vaut true.
+    columns:
+      - name: code_departement
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('ref_departements')
+                field: code_departement
+      - name: annee
+        data_tests: [not_null]
+      - name: culture
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Arachide', 'Mil (souna)', 'Sorgho', 'Maïs', 'Niébé', 'Riz (irrigué)', 'Manioc', 'Fonio']
+      - name: type_superficie
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['semée']
   - name: stg_besoins
     description: Besoins consolidés en intrants par département.
   - name: stg_stocks

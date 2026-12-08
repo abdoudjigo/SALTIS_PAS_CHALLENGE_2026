@@ -38,8 +38,8 @@ export interface PrevisionRendement extends Territoire, Trace {
   culture: string
   annee: number
   moment_prevision: Moment
-  /** PROJECTION_NON_EVALUEE : 2022-2025, invérifiable */
-  type_prevision: 'RETROSPECTIVE_VALIDATION' | 'RETROSPECTIVE_TEST' | 'PROJECTION_NON_EVALUEE'
+  /** CONTROLE_HORS_ECHANTILLON : campagne après 2021 au rendement observé (2022, EAA) ; PROJECTION_NON_EVALUEE : invérifiable */
+  type_prevision: 'RETROSPECTIVE_VALIDATION' | 'RETROSPECTIVE_TEST' | 'CONTROLE_HORS_ECHANTILLON' | 'PROJECTION_NON_EVALUEE'
   /** rendement habituel : moyenne des 10 campagnes précédentes */
   tendance_kg_ha: number | null
   rendement_bas_kg_ha: number | null

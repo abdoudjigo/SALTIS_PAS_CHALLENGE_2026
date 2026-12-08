@@ -242,7 +242,7 @@ Les résultats des modèles de `ml/` (voir [`ml/MODELES.md`](../ml/MODELES.md)) 
 
 Ce qu'il faut afficher honnêtement (rappelé dans `meta.avertissements`) :
 - **modèle 1** : le gain est modeste, donc on affiche toujours les 3 probabilités et la fourchette, jamais une classe seule ;
-- **modèle 3** : une prévision de l'année seulement là où `alerte_fiable` ou `rendement_fiable` est vrai ; ailleurs, c'est la récolte et le risque **habituels** du département. Les lignes `PROJECTION_NON_EVALUEE` (2022-2025) sont invérifiables ;
+- **modèle 3** : une prévision de l'année seulement là où `alerte_fiable` ou `rendement_fiable` est vrai ; ailleurs, c'est la récolte et le risque **habituels** du département. Les lignes `CONTROLE_HORS_ECHANTILLON` (2022) comparent une prévision jamais apprise à la récolte observée (Enquête agricole annuelle) ; les lignes `PROJECTION_NON_EVALUEE` (2023-2035) sont invérifiables ;
 - **modèle 4** : les seuils (pluie de semis, décade sèche) sont à valider avec les agronomes.
 
 Pour les mettre dans Snowflake (facultatif pour tester) :
