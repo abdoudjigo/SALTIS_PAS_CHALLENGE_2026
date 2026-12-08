@@ -35,6 +35,33 @@ def test_comprendre_conversation():
     assert (bulletins.trouver_theme(t), bulletins.trouver_mois(t), bulletins.trouver_decade(t)) == ("pastorale", 8, 1)
 
 
+def test_comprendre_mots_des_agriculteurs():
+    """Mots les plus dits à la radio agricole (corpus Kallaama), wolof et français mêlés : chacun mène au bon écran.
+    Sans département dans la question : sinon elle irait déjà à « saison », mot-clé ou pas."""
+    attendus = {
+        "Ndox bi dina doy ?": "saison",
+        "Jaww bi naka lay mel ?": "saison",
+        "Le climat cette année ?": "saison",
+        "Ñaata milimètres la am ?": "saison",
+        "Jiw gerte": "semis",
+        "Jiwee bi, ndax mu ngi jot ?": "semis",
+        "Semences certifiées d'arachide": "semis",
+        "Mbay mi naka la mel ?": "culture",
+        "Góobee bi baax na ?": "culture",
+        "Quand récolter le mil ?": "semis",  # « quand » (date) l'emporte, comme avant
+        "Les rendements de l'arachide à Kaolack": "culture",
+        "Pour 3 hectares de mil ?": "besoins",
+    }
+    for question, ecran in attendus.items():
+        assert comprendre(question, DEPARTEMENTS).fonctionnalite == ecran, question
+    assert comprendre("Ñebe ci Kaolack", DEPARTEMENTS).culture == "NIÉBÉ"
+    assert comprendre("Suuna ci Kolda", DEPARTEMENTS).culture == "MIL (SOUNA)"
+    # Les nouveaux mots ne prennent pas la place des bulletins ni du hors champ
+    assert comprendre("Quelles sont les prévisions de l'ANACIM ?", DEPARTEMENTS).fonctionnalite == "bulletin"
+    assert comprendre("Ndox bi ci dex bi ci Bakel", DEPARTEMENTS).fonctionnalite == "hors_champ"
+    assert comprendre("Mbaye ci Kolda", DEPARTEMENTS).fonctionnalite == "saison"  # « Mbaye » n'est pas « mbay »
+
+
 def test_bonnes_manieres(client_ml):  # noqa: F811
     def dire(texte):
         return client_ml.post(f"{V1}/texte", json={"texte": texte}).json()
