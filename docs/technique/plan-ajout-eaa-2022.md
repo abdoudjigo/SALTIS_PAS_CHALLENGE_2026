@@ -1,6 +1,6 @@
 # Plan : ajouter la campagne 2022 et le fonio (Enquête agricole annuelle, DAPSA)
 
-08/12/2026. Étapes 1 à 4 écrites (scripts, SQL non exécuté, dbt derrière la variable `eaa_chargee: false`) ; rien n'est encore exécuté dans Snowflake.
+08/12/2026. **Étapes 1 à 6 faites, en production le 08/12/2026** (`eaa_chargee: true`). Reste l'étape 7 (textes et API) et le rafraîchissement du cache de l'API.
 
 ## But
 
@@ -73,17 +73,22 @@ Le modèle 3 n'en a pas besoin (il recalcule sa tendance sur les 10 campagnes pr
    des trois valeurs (culture absente du département) n'est pas écrite. Tests : `ingestion/tests/test_preparer_eaa.py`
    (11 tests ; les 3 qui lisent le vrai fichier sont sautés en CI, où il n'est pas).
 2. **Créer la table** : `snowflake/50_rendements_eaa_raw.sql`, à exécuter à la main une fois (comme `40_cadre_harmonise_raw.sql`).
-   **Écrit (08/12/2026), pas exécuté.** Colonnes identiques au CSV de l'étape 1, dans le même ordre ; clé primaire
+   **Fait (08/12/2026)**, par le chargeur de l'étape 3 (il exécute ce fichier). Colonnes identiques au CSV de l'étape 1, dans le même ordre ; clé primaire
    département × campagne × culture ; 4 instructions sans point-virgule dans les commentaires (le chargeur du Cadre
-   harmonisé en dépend). À exécuter par la personne qui a les droits sur la base de production.
+   harmonisé en dépend).
 3. **Charger** (`ingestion/collecte/rendements_eaa/charger_snowflake.py --confirmer`), même modèle que le Cadre harmonisé.
-   **Écrit (08/12/2026), pas lancé avec `--confirmer`.** Sans `--confirmer`, il vérifie sans se connecter : colonnes du DDL,
+   **Fait (08/12/2026) : 1 668 lignes chargées dans `SALTIS.RAW.C_RENDEMENTS_EAA_DEPARTEMENT`.** Sans `--confirmer`, il vérifie sans se connecter : colonnes du DDL,
    codes GADM, grain unique, 42 départements, campagnes 2017-2022, cultures, superficie semée, valeurs positives, aucune
    ligne vide, rendement ≈ production ÷ superficie (13 écarts de plus de 5 kg/ha, repris tels quels ; arrêt au-delà de 20).
    Sur le fichier de l'étape 1 : aucune erreur. Tests : `ingestion/tests/test_charger_eaa.py` (12 tests, sans connexion).
 4. **dbt** : source, `stg_rendements_eaa`, union dans `stg_rendements`, seeds (fonio), Observatoire 2022, tests
    (unicité département × campagne × culture, aucune ligne EAA avant 2022 sauf le fonio, rendement ≈ production ÷ superficie).
-   **Écrit (08/12/2026), pas lancé sur Snowflake.** Tout passe par la variable `eaa_chargee` (`dbt_project.yml`, `false`) :
+   **Fait (08/12/2026).** `dbt build --target ci` complet avec `eaa_chargee: true` : 437 modèles et tests, aucune erreur.
+   Puis en production, seulement ce qui dépend de l'EAA (`--select ref_departements_attendus+ stg_rendements_eaa+
+   stg_rendements+`, 12 modèles et seeds, 126 en tout avec les tests) : aucune erreur. Variable passée à `true`.
+   Résultat (pays, DAPSA) : mil 2022 1 097 033 t, riz 2022 1 409 120 t, fonio 2022 6 623 t, arachide 2022 complet
+   (42/42) ; riz 2021 toujours non publié ; 275 lignes observées en 2022 dans `FACT_RENDEMENT_DEPARTEMENT`.
+   Tout passe par la variable `eaa_chargee` (`dbt_project.yml`) :
    tant que la table RAW n'est pas chargée, `stg_rendements` lit RAW seul et la CI ne change pas (vérifié : les tests
    de `stg_rendements_eaa` sont désactivés). Fichiers : source `c_rendements_eaa_departement`, `stg_rendements_eaa`,
    union dans `stg_rendements` (2022 : mesures de l'EAA, autres colonnes de RAW ; fonio : lignes ajoutées),
@@ -102,7 +107,26 @@ Le modèle 3 n'en a pas besoin (il recalcule sa tendance sur les 10 campagnes pr
    Reste pour l'étape 7 : l'API (`api/cache/observatoire.py`, `DERNIERE_ANNEE_DEPARTEMENTS = 2021`) n'affiche pas encore 2022.
 5. **Vérifier** avant de publier : comparer l'EAA 2017-2021 à `RAW.C_RENDEMENTS_DEPARTEMENT`, ligne à ligne
    (lecture seule). Si les chiffres diffèrent, s'arrêter et décider quelle source garder.
+   **Fait (08/12/2026), lecture seule.** Même source : sur 1 300 productions 2017-2021 présentes des deux côtés, les
+   écarts viennent de l'arrondi à l'unité dans RAW (0,5 au plus) ; les rendements de RAW sont recalculés à partir de ces
+   chiffres arrondis (écarts sur les petites superficies), et deux rendements de l'EAA sont faux (Podor mil 2019 : 200 au
+   lieu de 20 kg/ha). RAW 2022 : 540 lignes, aucune mesure (rien n'est remplacé). **Écart à décider** : département
+   SEN.3.3_1, 2017, 6 cultures : RAW a les superficies mais pas les productions (environ 105 000 t, dont arachide
+   79 738 t) ; l'EAA les a. La série garde RAW pour 2017-2021 : à combler à part si on le décide.
 6. **Modèle 3** : décaler la projection, réentraîner, noter l'erreur sur 2022 dans `ml/m3_rendement/README.md`.
+   **Écrit (08/12/2026), autrement que prévu.** `PROJECTION` reste `range(2022, 2026)` : une campagne de projection
+   dont le rendement est observé devient `CONTROLE_HORS_ECHANTILLON` (même prévision, comparée à l'observé, jamais
+   apprise ; garde-fou dans `verifier_absence_de_fuite`). Ainsi rien ne casse avant le chargement, et 2022 passe en
+   contrôle tout seul après. Sorties sans 2022 : identiques aux fichiers servis (14 036 lignes, 48 lignes d'évaluation).
+   Essai avec 2022 injecté en mémoire : 760 lignes de contrôle, 24 lignes d'évaluation, drapeaux « fiable » inchangés,
+   chiffres provisoires dans `ml/m3_rendement/README.md`. Type ajouté au front (`app/src/types/previsions.ts`) et au
+   commentaire de `snowflake/20_ml_resultats.sql`.
+   **Relancé (08/12/2026)** après rafraîchissement de `ml/donnees/` (rendements, cultures, vulnérabilité) : mêmes
+   chiffres que l'essai, chargés dans `SALTIS.ML` (`ml.charger_snowflake --confirmer`). La copie de
+   `mart_territoires_agrodistrib` rafraîchie a fait échouer le test AgroDistrib (9 départements au lieu de 41) : cause
+   sans lien avec l'EAA (doses PIA, le mil n'a plus de NPK 15-15-15 hors Casamance). Corrigé le même jour : moteur
+   AgroDistrib étendu au NPK 15-10-10 et 6-20-10, cas de démonstration passé au NPK 15-10-10
+   (`docs/technique/rapport-comparaison-modeles.md`, section 5).
 7. **Textes** : « jusqu'en 2021 » → « jusqu'en 2022 », source « DAPSA, Enquête agricole annuelle 2022/23 » dans les écrans et le PDF.
 
 ## Décisions à prendre

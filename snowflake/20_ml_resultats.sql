@@ -51,7 +51,7 @@ create table if not exists SALTIS.ML.PREVISION_RENDEMENT (
     culture              varchar not null,
     annee                number(4) not null,
     moment_prevision     varchar not null,
-    type_prevision       varchar not null comment 'RETROSPECTIVE_VALIDATION, RETROSPECTIVE_TEST ou PROJECTION_NON_EVALUEE (2022-2025)',
+    type_prevision       varchar not null comment 'RETROSPECTIVE_VALIDATION, RETROSPECTIVE_TEST, CONTROLE_HORS_ECHANTILLON (campagne après 2021 dont le rendement est observé, 2022 avec l''EAA) ou PROJECTION_NON_EVALUEE (2022-2025)',
     tendance_kg_ha           float comment 'Moyenne des 10 campagnes précédentes',
     rendement_bas_kg_ha      float,
     rendement_median_kg_ha   float,
