@@ -202,8 +202,10 @@ seeds:
     description: >
       Départements attendus par culture pour les totaux région et pays de l'Observatoire : ceux qui ont au moins une
       campagne avec production et superficie entre 1981 et 2021 dans fact_rendement_departement (7 cultures :
-      arachide, manioc, maïs, mil, niébé, riz, sorgho). Guédiawaye et Pikine ne sont jamais observés : exclus des
-      totaux. Un total est « complet » quand tous ces départements sont observés. Sésame : pas de total.
+      arachide, manioc, maïs, mil, niébé, riz, sorgho). Fonio : même règle sur l'Enquête agricole annuelle
+      2017-2022 (11 départements, au plus 8 observés la même année : ses totaux restent partiels). Guédiawaye et
+      Pikine ne sont jamais observés : exclus des totaux. Un total est « complet » quand tous ces départements
+      sont observés. Sésame : pas de total.
     config:
       column_types:
         culture: varchar

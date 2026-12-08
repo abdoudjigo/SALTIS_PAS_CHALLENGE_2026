@@ -21,6 +21,13 @@ sources:
         description: >
           Cadre harmonisé par département GADM, cycles depuis 2014 (HDX, CC BY).
           Keur Massar (créé en 2021, hors GADM 4.1) porte le code de Pikine, en lignes séparées.
+      # ---- Enquête agricole annuelle (DAPSA), créée par snowflake/50_rendements_eaa_raw.sql, chargée par
+      # ingestion/collecte/rendements_eaa/. Grain : département × campagne × culture, 2017-2022.
+      # Utilisée seulement si la variable eaa_chargee vaut true.
+      - name: c_rendements_eaa_departement
+        description: >
+          Enquête agricole annuelle (DAPSA), tableau 3 : superficie emblavée, production et rendement par
+          département GADM et culture, campagnes 2017-2022. Complète c_rendements_departement pour 2022 et le fonio.
       - name: a_predicteurs_saisonniers
       - name: a_profil_agroclimatique_departement
       - name: a_repartition_pluie_departement_decade

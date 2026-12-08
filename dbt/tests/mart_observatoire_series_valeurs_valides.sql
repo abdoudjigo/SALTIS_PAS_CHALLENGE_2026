@@ -12,11 +12,11 @@ having count(*) > 1
 
 union all
 
--- 2. jamais 0 à la place d'un manque, jamais de valeur négative, plage 1981-2021 pour les sommes
+-- 2. jamais 0 à la place d'un manque, jamais de valeur négative, plage 1981-2022 pour les sommes
 select 'valeur_negative_ou_hors_plage', serie, niveau, code_zone, culture, campagne_agricole
 from s
 where production_t < 0 or superficie_ha < 0 or rendement_kg_ha < 0
-   or (serie = 'DAPSA' and campagne_agricole not between 1981 and 2021)
+   or (serie = 'DAPSA' and campagne_agricole not between 1981 and 2022)
 
 union all
 
@@ -54,10 +54,10 @@ where serie = 'DAPSA' and niveau <> 'DEPARTEMENT'
 
 union all
 
--- 7. riz : total région et pays arrêté en 2020
+-- 7. riz 2021 : total région et pays non publié (saison irriguée manquante) ; 2022 (EAA) est publié
 select 'riz_2021_agrege_non_null', serie, niveau, code_zone, culture, campagne_agricole
 from s
-where serie = 'DAPSA' and niveau <> 'DEPARTEMENT' and culture = 'RIZ (IRRIGUÉ)' and campagne_agricole >= 2021
+where serie = 'DAPSA' and niveau <> 'DEPARTEMENT' and culture = 'RIZ (IRRIGUÉ)' and campagne_agricole = 2021
   and (production_t is not null or superficie_ha is not null or rendement_kg_ha is not null or est_complet)
 
 union all

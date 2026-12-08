@@ -3,13 +3,15 @@
 }}
 
 -- Observatoire Sénégal 2050 : séries de production, de superficie et de rendement
--- par département, par région et pour le pays, 1981-2021, plus le rendement national FAOSTAT
+-- par département, par région et pour le pays, 1981-2022, plus le rendement national FAOSTAT
 -- (série distincte, jamais additionnée aux sommes des départements).
 --
 -- Grain : (serie, niveau, code_zone, culture, campagne_agricole).
 --
 -- Règles
---   - Source : fact_rendement_departement (non modifié), campagnes <= 2021. Aucune prévision, aucune interpolation.
+--   - Source : fact_rendement_departement (non modifié), campagnes <= 2022. Aucune prévision, aucune interpolation.
+--     2022 et le fonio viennent de l'Enquête agricole annuelle (DAPSA) quand la variable eaa_chargee vaut true
+--     (source « EAA_DAPSA ») ; sinon 2022 n'a aucune ligne observée et la série s'arrête en 2021.
 --   - Un département compte (nb_departements_observes) seulement s'il a production ET superficie.
 --     Seules ces lignes entrent dans les sommes : production_t et superficie_ha sont donc toujours sur la même base.
 --   - Région et pays = somme des départements ATTENDUS (seed ref_departements_attendus, Guédiawaye et Pikine exclus).
@@ -17,14 +19,17 @@
 --     Le rendement fourni par la source n'est pas repris : il est recalculé (écarts constatés jusqu'à 5 kg/ha).
 --   - est_complet = tous les départements attendus ont production et superficie. Sinon faux : total partiel.
 --   - Riz 2021 : saison irriguée probablement manquante (287 135 t contre 1 326 761 t au tableau 1 de la SSA).
---     Départements visibles avec est_complet = false ; région et pays = NULL (le total national s'arrête en 2020).
+--     Départements visibles avec est_complet = false ; région et pays = NULL pour 2021 seulement.
+--     Riz 2022 (EAA) : saison irriguée comprise, totaux publiés. La somme des départements (1 409 120 t) est le total
+--     national officiel, mais est_complet reste faux (27 départements observés sur 38 attendus).
 --   - Mesure absente = NULL, jamais 0.
---   - Cultures : 7 cultures par département (arachide, mil, sorgho, niébé, maïs, riz, manioc) + sésame au niveau
+--   - Cultures : 7 cultures par département (arachide, mil, sorgho, niébé, maïs, riz, manioc), le fonio (EAA,
+--     2017-2022, totaux toujours partiels : au plus 8 départements sur 11 attendus) + sésame au niveau
 --     département seulement (données jusqu'en 2016, trop partielles pour une somme).
 --   - serie = 'FAOSTAT' : rendement national seul (production et superficie NULL), campagnes 1981-2024.
 
-{% set derniere_campagne = 2021 %}
-{% set cultures_agregees = ["ARACHIDE", "MANIOC", "MAÏS", "MIL (SOUNA)", "NIÉBÉ", "RIZ (IRRIGUÉ)", "SORGHO"] %}
+{% set derniere_campagne = 2022 %}
+{% set cultures_agregees = ["ARACHIDE", "FONIO", "MANIOC", "MAÏS", "MIL (SOUNA)", "NIÉBÉ", "RIZ (IRRIGUÉ)", "SORGHO"] %}
 
 with cultures as (
 
@@ -208,14 +213,14 @@ with cultures as (
         'Somme des départements attendus, ' || source_rendement as source,
         case
             when ferme
-                then 'Total arrêté en 2020 : riz 2021 incomplet (saison irriguée probablement manquante)'
+                then 'Total non publié : riz 2021 incomplet (saison irriguée probablement manquante)'
             when nb_departements_observes < nb_departements_attendus
                 then 'Total partiel : ' || nb_departements_observes || ' départements sur ' || nb_departements_attendus || ' attendus'
         end as note
     from (
         select
             *,
-            (culture = 'RIZ (IRRIGUÉ)' and campagne_agricole >= 2021) as ferme
+            (culture = 'RIZ (IRRIGUÉ)' and campagne_agricole = 2021) as ferme
         from agregats
     )
 
