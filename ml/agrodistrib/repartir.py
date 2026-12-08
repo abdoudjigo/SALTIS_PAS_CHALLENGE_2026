@@ -1,12 +1,12 @@
 """Proposer une répartition AgroDistrib depuis la ligne de commande.
 
 Lancer depuis la racine du dépôt, par exemple (cas de démonstration de ml/README.md) :
-    venv/bin/python -m ml.agrodistrib.repartir --intrant NPK_15_15_15 --culture "MIL (SOUNA)" \
+    venv/bin/python -m ml.agrodistrib.repartir --intrant NPK_15_10_10 --culture "MIL (SOUNA)" \
         --stock 20000 --niveau ZONE --campagne 2026
 
 Avec une dose saisie pour une culture qui n'en a pas (unité de l'intrant, ici kg/ha) :
-    venv/bin/python -m ml.agrodistrib.repartir --intrant NPK_15_15_15 --culture ARACHIDE \
-        --dose ARACHIDE=150 --stock 20000 --niveau REGION
+    venv/bin/python -m ml.agrodistrib.repartir --intrant NPK_15_10_10 --culture SÉSAME \
+        --dose SÉSAME=100 --stock 20000 --niveau REGION
 
 Lit MARTS.MART_TERRITOIRES_AGRODISTRIB (copie locale ml/donnees/, ou Snowflake la première fois).
 Écrit ml/sorties/agrodistrib_scenarios.csv, agrodistrib_territoires.csv, agrodistrib_departements.csv

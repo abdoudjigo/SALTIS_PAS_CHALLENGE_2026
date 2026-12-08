@@ -83,33 +83,50 @@ Tout a été choisi sur la validation 2001-2008, sans regarder le test. Le test 
 **Piège à connaître** : beaucoup de variantes ont été essayées sur seulement 8 années de validation. Le score de validation de la variante retenue est donc optimiste ; c'est ce que montre le test.
 
 ## Ce qu'il produit
-`ml/sorties/prevision_rendement.csv`, une ligne par département × culture × campagne × moment (14 036 lignes, 43 départements, 5 cultures) :
+`ml/sorties/prevision_rendement.csv`, une ligne par département × culture × campagne × moment (14 168 lignes, dont 760 de contrôle 2022, 43 départements, 5 cultures) :
 
 | Colonne | Contenu |
 |---|---|
 | `code_departement`, `departement`, `zone_agroecologique`, `culture`, `annee` | Le territoire, la culture, la campagne |
 | `moment_prevision` | `FIN_MAI`, `FIN_JUIN`, `FIN_JUILLET`, `FIN_AOUT` |
-| `type_prevision` | `RETROSPECTIVE_VALIDATION` (2001-2008), `RETROSPECTIVE_TEST` (2009-2015), `PROJECTION_NON_EVALUEE` (2022-2035) |
+| `type_prevision` | `RETROSPECTIVE_VALIDATION` (2001-2008), `RETROSPECTIVE_TEST` (2009-2015), `CONTROLE_HORS_ECHANTILLON` (campagne après 2021 dont le rendement est observé : 2022 une fois l'EAA chargée), `PROJECTION_NON_EVALUEE` (le reste, jusqu'en 2035) |
 | `tendance_kg_ha` | Rendement habituel (moyenne des 10 campagnes précédentes) |
 | `rendement_bas_kg_ha`, `rendement_median_kg_ha`, `rendement_haut_kg_ha` | Année difficile (1 sur 10), médiane, bonne année (1 sur 10) |
 | `proba_chute_pct` | Probabilité que le rendement passe sous 80 % de la tendance |
 | `proba_chute_reference_pct` | Fréquence passée des chutes pour cette culture (la référence) |
 | `explication` | Les variables (3 au plus) qui poussent le plus la probabilité de chute, avec leur sens |
 | `rendement_fiable`, `alerte_fiable` | Le modèle bat-il la référence pour ce moment × cette culture (validation et test) ? |
-| `rendement_observe_kg_ha`, `chute_observee` | Pour comparer ; **vides** quand le rendement n'est pas observé |
+| `rendement_observe_kg_ha`, `chute_observee` | Pour comparer (validation, test et contrôle) ; **vides** quand le rendement n'est pas observé |
 | `version_modele`, `date_calcul` | Traçabilité |
 
 Exemple d'explication : « rendement habituel récent de 3697 kg/ha (risque en hausse) ; 3 décade(s) sèche(s) depuis juin (risque en hausse) ; prévision de saison : 14 % de chances d'une saison humide (risque en hausse) ».
 
-Plus `ml/sorties/evaluation_m3.csv` : 48 lignes, période × moment × culture (et `TOUTES`), modèle et référence côte à côte.
+Plus `ml/sorties/evaluation_m3.csv` : 48 lignes, période × moment × culture (et `TOUTES`), modèle et référence côte à côte ; plus 24 lignes « contrôle 2022 (hors échantillon) » quand le rendement 2022 est observé (drapeaux « fiable » vides : ils ne viennent que de la validation et du test).
 
 **Campagnes absentes ou particulières** :
 - 1991-2000 : servent seulement à l'apprentissage ;
 - 2016-2021 : pas de prévision, car la tendance mélangerait superficies récoltées et semées ;
-- 2022-2025 : pas de rendement observé. Le modèle appris sur 1991-2015 est appliqué à une tendance calculée sur 2016-2021 (superficies semées). Ces lignes ne peuvent pas être vérifiées ;
+- 2022-2025 : le modèle appris sur 1991-2015 est appliqué à une tendance calculée sur les campagnes semées précédentes. Sans rendement observé, ces lignes ne peuvent pas être vérifiées (`PROJECTION_NON_EVALUEE`) ;
+- **2022, contrôle hors échantillon** : quand le rendement 2022 de l'Enquête agricole annuelle (DAPSA) est chargé (`docs/technique/plan-ajout-eaa-2022.md`), la même prévision est comparée au rendement observé (`CONTROLE_HORS_ECHANTILLON`). Ce rendement n'est jamais appris (la cible reste 1991-2015, vérifié à chaque lancement) ; il entre seulement dans la tendance de 2023 et des campagnes suivantes. Rien n'est à changer dans le code : le script repère seul les campagnes observées ;
 - 2026 à 2035 (campagnes à venir) : mêmes projections, **à fin mai seulement** (aucune pluie observée), 190 lignes par année. La tendance est celle des dernières campagnes observées (2016-2021), la même pour les dix années ;
 - pour ces années, les probabilités de saison sont **reprises de `prevision_saison.csv`** (modèle 1, par département : prévision océan pour 2026, prévision de tendance pour 2027-2035), pour rester cohérent avec « La saison qui vient ». L'`explication` le dit : « prévision de saison 2027 (tendance) : 15 % de chances d'une saison sèche ». Lancer le modèle 1 avant le modèle 3 ;
 - Guédiawaye et Pikine : aucun rendement, donc aucune ligne.
+
+## Contrôle 2022 (hors échantillon)
+Relancé le 08/12/2026 après chargement de l'EAA dans Snowflake et rafraîchissement de `ml/donnees/` (`evaluation_m3.csv`,
+lignes « contrôle 2022 ») : 190 prévisions par moment, modèle appris sur 1991-2015. Toutes cultures confondues :
+
+| Moment | Erreur (MAE, kg/ha) : modèle / tendance | Fourchette contient l'observé | Brier skill score | AUC |
+|---|---|---|---|---|
+| Fin mai | 328 / 323 | 71 % | +0,13 | 0,68 |
+| Fin juin | 326 / 323 | 72 % | +0,16 | 0,72 |
+| Fin juillet | 322 / 323 | 72 % | +0,19 | 0,75 |
+| Fin août | 327 / 323 | 71 % | +0,16 | 0,70 |
+
+Lecture : une seule campagne, peu de chutes (16 % des cas) : l'alerte classe bien les départements cette année-là, mais
+une année ne prouve rien. Le rendement prévu ne bat toujours pas la tendance, et la fourchette contient moins souvent
+l'observé (71 % contre 77 à 82 % en test) : les rendements semés de 2022 sont plus dispersés. Les drapeaux « fiable »
+ne changent pas.
 
 ## Dans l'application
 - **« Quelle culture »** (agriculteur) : pour le département, une barre par culture allant de l'année difficile à la bonne année, avec la médiane. Libellé : « fourchette habituelle dans votre département », sauf quand `rendement_fiable` est vrai. Ne pas comparer les cultures en kg/ha seulement : les prix diffèrent.

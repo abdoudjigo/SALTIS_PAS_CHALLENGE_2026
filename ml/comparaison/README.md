@@ -85,7 +85,7 @@ Pourquoi « la plus simple » : avec si peu d'années, un écart de 1 ou 2 % ent
 
 AgroDistrib ne prévoit rien : il **propose une répartition**. Aucune « bonne répartition » n'est observée, et aucune donnée de réponse aux engrais n'existe par territoire. On ne peut donc ni calculer une erreur, ni parler de validation au sens des parties 1 et 2.
 
-`agrodistrib.py` compare 6 méthodes au **prorata du besoin** sur le cas de démonstration du README (20 000 t de NPK 15-15-15 pour le mil) :
+`agrodistrib.py` compare 6 méthodes au **prorata du besoin** sur le cas de démonstration du README (20 000 t de NPK 15-10-10 pour le mil, depuis le 08/12/2026 ; NPK 15-15-15 avant les doses PIA) :
 
 | Méthode | Principe |
 |---|---|

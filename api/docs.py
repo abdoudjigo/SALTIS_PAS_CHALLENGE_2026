@@ -67,7 +67,7 @@ TAGS = [
      "(`MART_CADRE_HARMONISE_DEPARTEMENT`, facultatif : 404 `cadre_harmonise_indisponible`). Licence CC BY. "
      "Couleurs : `/referentiels/phases-cadre-harmonise`."},
     {"name": "G · Observatoire", "description": "Observatoire Sénégal 2050 : production, superficie et rendement par département, région "
-     "et pays (1981-2021), rendement national FAOSTAT en série distincte, objectifs officiels (SSA, LPSAE). "
+     "et pays (1981-2022), rendement national FAOSTAT en série distincte, objectifs officiels (SSA, LPSAE). "
      "`MART_OBSERVATOIRE_SERIES` et `MART_OBSERVATOIRE_OBJECTIFS`, facultatifs : 404 `observatoire_indisponible`. "
      "Valeur absente = null, jamais 0 ; aucune prévision."},
     {"name": "IA · Prévisions", "description": "Résultats des 3 modèles d'IA (`SALTIS.ML`) : saison qui vient, "

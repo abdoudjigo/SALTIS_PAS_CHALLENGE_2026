@@ -12,6 +12,7 @@ fin juillet, fin août), le modèle prévoit la distribution du rendement par ra
 Écrit dans ml/sorties/ :
     prevision_rendement.csv   une ligne par département × culture × campagne × moment
     evaluation_m3.csv         fiabilité par période, moment et culture, comparée à la référence
+                              (plus, si un rendement récent est observé, une ligne « contrôle » par campagne)
 Rien n'est écrit dans Snowflake.
 """
 
@@ -41,7 +42,12 @@ PREMIERE_ANNEE = 1991            # première année d'apprentissage
 VALIDATION = range(2001, 2009)   # sert à choisir les réglages
 TEST = range(2009, 2016)         # jamais regardé pour choisir
 DERNIERE_ANNEE_CIBLE = 2015
-PROJECTION = range(2022, 2026)   # campagnes passées sans rendement observé (non évaluables)
+PROJECTION = range(2022, 2026)   # campagnes passées après la série 1981-2021, prévues par le modèle 1991-2015
+# Une campagne de PROJECTION dont le rendement est observé (2022 : Enquête agricole annuelle de la DAPSA, une fois
+# chargée, docs/technique/plan-ajout-eaa-2022.md) devient un contrôle hors échantillon : même prévision, comparée
+# ensuite au rendement observé. Ce rendement ne sert jamais à l'apprentissage (cible 1991-2015) ; il entre
+# seulement dans la tendance des campagnes suivantes, comme tout rendement passé. Les autres restent non évaluées.
+CONTROLE = "CONTROLE_HORS_ECHANTILLON"
 # Campagnes à venir (2026 à 2035) : ce sont les années `PREVISION_*` de prevision_saison.csv
 # (modèle 1). Prévues fin mai seulement : aucune pluie observée.
 PREVISION_SAISON = SORTIES / "prevision_saison.csv"
@@ -202,6 +208,10 @@ def preparer() -> pd.DataFrame:
     # Rendement observé : gardé seulement jusqu'en 2015 (cible comparable à la tendance).
     d = d.merge(r[r.annee <= DERNIERE_ANNEE_CIBLE].drop(columns="type_superficie"),
                 on=["code_departement", "culture", "annee"], how="left")
+    # Rendement observé d'une campagne de PROJECTION : contrôle seulement, jamais une cible d'apprentissage.
+    controle = r[r.annee.isin(PROJECTION)].drop(columns="type_superficie")
+    d = d.merge(controle.rename(columns={"rendement_kg_ha": "rendement_controle_kg_ha"}),
+                on=["code_departement", "culture", "annee"], how="left")
     d = d[d.rendement_kg_ha.notna() | d.annee.isin([*PROJECTION, *annees_a_venir])]
     d["rapport"] = d.rendement_kg_ha / d.tendance_kg_ha
     d["log_tendance"] = np.log(d.tendance_kg_ha)
@@ -321,11 +331,12 @@ def mesurer(s: pd.DataFrame) -> dict:
         "brier_modele": round(brier, 4),
         "brier_reference": round(brier_ref, 4),
         "brier_skill_score": round(1 - brier / brier_ref, 3),
-        "auc_modele": round(roc_auc_score(chute, s.proba_chute), 3),
+        # AUC : NaN si un seul cas (une seule campagne de contrôle peut n'avoir aucune chute).
+        "auc_modele": round(roc_auc_score(chute, s.proba_chute), 3) if chute.nunique() == 2 else np.nan,
         # Classement à l'intérieur d'une même année (où le risque est-il le plus fort ?).
-        "auc_intra_annee": round(float(np.mean([
+        "auc_intra_annee": round(float(np.mean(intra)), 3) if (intra := [
             roc_auc_score(chute[g.index], g.proba_chute) for _, g in s.groupby("annee") if chute[g.index].nunique() == 2
-        ])), 3),
+        ]) else np.nan,
     }
 
 
@@ -352,6 +363,27 @@ def evaluer(previsions: pd.DataFrame) -> pd.DataFrame:
     return e.drop(columns=["alerte_ok", "rendement_ok"])
 
 
+def evaluer_controle(previsions: pd.DataFrame) -> pd.DataFrame:
+    """Campagnes de contrôle (rendement observé après 2021) : une ligne par campagne × moment × culture.
+
+    Mêmes mesures que `evaluer`, mais les drapeaux « fiable » restent vides : ils ne viennent que de la
+    validation et du test, fixés avant. Le rendement observé est mesuré sur la superficie semée (comme la
+    tendance, calculée sur les campagnes semées 2016-2021) : le rapport reste comparable.
+    """
+    c = previsions[previsions.rendement_controle_kg_ha.notna()]
+    c = c.assign(rendement_kg_ha=c.rendement_controle_kg_ha, rapport=c.rendement_controle_kg_ha / c.tendance_kg_ha)
+    lignes = []
+    for annee, ca in c.groupby("annee"):
+        for moment in MOMENTS:
+            s = ca[ca.moment_prevision == moment]
+            for culture in ["TOUTES", *CULTURES]:
+                sc = s if culture == "TOUTES" else s[s.culture == culture]
+                if len(sc):
+                    lignes.append({"version_modele": VERSION, "periode": f"contrôle {annee} (hors échantillon)",
+                                   "moment": moment, "culture": culture, **mesurer(sc)})
+    return pd.DataFrame(lignes)
+
+
 # ---------------------------------------------------------------------------
 
 def verifier_absence_de_fuite(d: pd.DataFrame):
@@ -375,6 +407,8 @@ def verifier_absence_de_fuite(d: pd.DataFrame):
     cles = ["code_departement", "culture", "annee"]
     avant, apres = (tendances(x).query("annee <= 2005").set_index(cles).tendance_kg_ha for x in (r, modifie))
     assert np.allclose(avant, apres), "la tendance utilise des rendements futurs"
+    # Le rendement d'une campagne de contrôle n'est jamais une cible d'apprentissage.
+    assert d.loc[d.rendement_controle_kg_ha.notna(), "rendement_kg_ha"].isna().all(), "rendement de contrôle appris"
 
 
 def main():
@@ -389,7 +423,8 @@ def main():
         v = variables(moment)
         complet = d[v].notna().all(axis=1)
         # 1. Années 2001-2015 : chaque année est prévue par un modèle entraîné sur les années d'avant.
-        # 2. Années 2022-2025 : modèle entraîné sur 1991-2015, pas de rendement observé pour vérifier.
+        # 2. Années 2022-2025 : modèle entraîné sur 1991-2015 ; vérifiées après coup si leur rendement est
+        #    observé (contrôle hors échantillon, 2022 avec l'EAA), sinon non évaluées.
         # 3. Campagnes à venir (2026-2035) : idem, fin mai seulement, avec les probabilités de
         #    saison de prevision_saison.csv (modèle 1).
         for annee in [*VALIDATION, *TEST, *PROJECTION, *a_venir]:
@@ -407,6 +442,11 @@ def main():
     evaluation = evaluer(p[p.rendement_kg_ha.notna()])
     fiable = evaluation[evaluation.periode.str.startswith("validation")].set_index(["moment", "culture"])
     cles = pd.MultiIndex.from_frame(p[["moment_prevision", "culture"]])
+    # Contrôle après coup, ajouté une fois les drapeaux fixés (il ne les change pas).
+    evaluation = pd.concat([evaluation, evaluer_controle(p)], ignore_index=True)
+    est_controle = p.annee.isin(PROJECTION) & p.rendement_controle_kg_ha.notna()
+    observe = p.rendement_kg_ha.fillna(p.rendement_controle_kg_ha)
+    rapport_observe = observe / p.tendance_kg_ha
 
     sortie = pd.DataFrame({
         "code_departement": p.code_departement,
@@ -416,8 +456,8 @@ def main():
         "annee": p.annee,
         "moment_prevision": p.moment_prevision,
         "type_prevision": np.select(
-            [p.annee.isin(VALIDATION), p.annee.isin(TEST)],
-            ["RETROSPECTIVE_VALIDATION", "RETROSPECTIVE_TEST"], "PROJECTION_NON_EVALUEE"),
+            [p.annee.isin(VALIDATION), p.annee.isin(TEST), est_controle],
+            ["RETROSPECTIVE_VALIDATION", "RETROSPECTIVE_TEST", CONTROLE], "PROJECTION_NON_EVALUEE"),
         "tendance_kg_ha": p.tendance_kg_ha.round(0),
         "rendement_bas_kg_ha": (p.tendance_kg_ha * p.rapport_bas).round(0),
         "rendement_median_kg_ha": (p.tendance_kg_ha * p.rapport_median).round(0),
@@ -427,9 +467,9 @@ def main():
         "explication": p.explication,
         "rendement_fiable": fiable.rendement_fiable.reindex(cles).to_numpy(),
         "alerte_fiable": fiable.alerte_fiable.reindex(cles).to_numpy(),
-        "rendement_observe_kg_ha": p.rendement_kg_ha.round(0),
+        "rendement_observe_kg_ha": observe.round(0),
         # Vide (et non « faux ») quand le rendement n'est pas observé.
-        "chute_observee": (p.rapport < SEUIL_CHUTE).where(p.rapport.notna()),
+        "chute_observee": (rapport_observe < SEUIL_CHUTE).where(rapport_observe.notna()),
         "version_modele": VERSION,
         "date_calcul": date.today().isoformat(),
     })

@@ -11,7 +11,6 @@ from typing import Any
 
 from ..marts import MARTS
 from ..schemas.observatoire import (
-    DERNIERE_ANNEE_DEPARTEMENTS,
     LIBELLES_INDICATEURS,
     MESSAGE_OBJECTIF_NATIONAL,
     MESSAGE_SANS_OBJECTIF,
@@ -37,12 +36,10 @@ from . import cles
 DERNIERE_ANNEE_PROPOSEE = 2024  # dernière année du rendement national FAOSTAT
 INDICATEURS = ("production", "surface", "rendement")
 COLONNE = {"production": "production_t", "surface": "superficie_ha", "rendement": "rendement_kg_ha"}
-SANS_DONNEES = ["OIGNON", "FONIO"]
-MENTION_SANS_DONNEES = "Oignon, fonio : pas de données disponibles"
-MENTION_ARRET = "Nos données par département s'arrêtent en 2021"
+CANDIDATES_SANS_DONNEES = {"OIGNON": "oignon", "FONIO": "fonio"}  # proposées par les écrans ; sans donnée si absentes du mart
 NOTE_FAOSTAT = "FAOSTAT : rendement national seul (pas de production ni de superficie), série distincte des sommes de départements."
 SOURCES = [
-    "DAPSA (HarvestStat 1981-2015, FEWS NET 2016-2021) : production et superficie par département ; régions et pays = somme des départements attendus.",
+    "DAPSA (HarvestStat 1981-2015, FEWS NET 2016-2021, Enquête agricole annuelle 2022/23 pour 2022 et le fonio) : production et superficie par département ; régions et pays = somme des départements attendus.",
     "FAOSTAT : rendement national seul, série distincte, jamais additionnée aux sommes.",
     "SSA 2025-2034 et LPSAE 2025-2029 : objectifs et chiffres officiels (document et page indiqués).",
 ]
@@ -51,9 +48,9 @@ AV_SERIES = [
     "Rendement = production x 1000 / superficie des départements ayant les deux, jamais une moyenne de rendements.",
     "Superficie récoltée jusqu'en 2015, semée ensuite : rendements 2016+ non comparables à ceux d'avant.",
     "Valeur null = non disponible, jamais 0. Aucune interpolation, aucune prévision.",
-    "Nos données par département s'arrêtent en 2021 ; après, seul le rendement national FAOSTAT existe, présenté à part.",
 ]
-AV_RIZ = "Riz : total région et pays arrêtés en 2020 (2021 incomplet : saison irriguée probablement manquante) ; départements 2021 visibles, marqués incomplets."
+AV_RIZ = ("Riz : total région et pays absents en 2021 (saison irriguée probablement manquante), départements 2021 visibles, marqués "
+          "incomplets ; 2022 (Enquête agricole annuelle) : saison irriguée comprise, la somme des départements est le total national publié.")
 AV_OBJECTIFS = [
     "Seuls les objectifs et chiffres relevés dans la SSA 2025-2034 et la LPSAE 2025-2029 sont servis, avec leur page.",
     "Une contradiction entre documents reste visible (deux lignes) ; une erreur probable est gardée avec sa note.",
@@ -101,6 +98,13 @@ def _classer(valeurs: dict[str, float]) -> dict[str, int]:
     return {k: i + 1 for i, k in enumerate(ordre)}
 
 
+def _sans_donnees(cultures: list[str]) -> tuple[list[str], str]:
+    """Cultures proposées absentes du mart (le fonio n'en fait plus partie quand l'EAA est chargée) et leur mention."""
+    sans = [c for c in CANDIDATES_SANS_DONNEES if c not in cultures]
+    noms = ", ".join(CANDIDATES_SANS_DONNEES[c] for c in sans)
+    return sans, (f"{noms[:1].upper()}{noms[1:]} : pas de données disponibles" if sans else "")
+
+
 def construire_observatoire(b: Any, series: list, objectifs: list, index: Any) -> None:
     table_series, table_objectifs = MARTS["observatoire_series"].table, MARTS["observatoire_objectifs"].table
     dapsa = [r for r in series if r.serie == "DAPSA"]
@@ -123,6 +127,13 @@ def construire_observatoire(b: Any, series: list, objectifs: list, index: Any) -
 
     cultures = sorted({r.culture for r in dapsa})
     annees = list(range(PREMIERE_ANNEE, DERNIERE_ANNEE_PROPOSEE + 1))
+    # Dernière campagne observée par département, lue dans le mart : 2022 avec l'Enquête agricole annuelle, 2021 sans
+    derniere = max((r.campagne_agricole for r in dapsa if r.niveau == "DEPARTEMENT"
+                    and (r.production_t is not None or r.superficie_ha is not None or r.rendement_kg_ha is not None)),
+                   default=PREMIERE_ANNEE)
+    mention_arret = f"Nos données par département s'arrêtent en {derniere}"
+    av_series = AV_SERIES + [f"{mention_arret} ; après, seul le rendement national FAOSTAT existe, présenté à part."]
+    sans_donnees, mention_sans_donnees = _sans_donnees(cultures)
     zones_culture: dict[str, list[str]] = {
         c: sorted(z for (cc, z) in par_zone if cc == c) for c in cultures
     }
@@ -144,7 +155,7 @@ def construire_observatoire(b: Any, series: list, objectifs: list, index: Any) -
                                                               or r.rendement_kg_ha is not None)})
         fiches.append(CultureObservatoire(
             culture=c, annees_couvertes=couvertes, premiere_annee=couvertes[0], derniere_annee=couvertes[-1],
-            mention=f"données jusqu'en {couvertes[-1]}" if couvertes[-1] < DERNIERE_ANNEE_DEPARTEMENTS else None,
+            mention=f"données jusqu'en {couvertes[-1]}" if couvertes[-1] < derniere else None,
             a_totaux=("SEN" in zones_culture[c]),
             faostat_annees=sorted(a for a, v in fao.get(c, {}).items() if v is not None),
         ))
@@ -153,24 +164,24 @@ def construire_observatoire(b: Any, series: list, objectifs: list, index: Any) -
     zones += [ZoneObservatoire(code=k, nom=v, niveau="DEPARTEMENT", code_region=region_dep.get(k, (None, None))[0])
               for k, v in index.departements.items()]
     annees_fao = sorted({a for d in fao.values() for a, v in d.items() if v is not None})
-    apres = [a for a in annees_fao if a > DERNIERE_ANNEE_DEPARTEMENTS]
-    manioc = next((f.premiere_annee for f in fiches if f.culture == "MANIOC"), None)
+    apres = [a for a in annees_fao if a > derniere]
+    tardives = ", ".join(f"{f.culture.split(' (')[0].lower()} depuis {f.premiere_annee}" for f in fiches
+                         if f.culture in ("MANIOC", "FONIO") and f.premiere_annee > PREMIERE_ANNEE)
     couverture = [
-        f"{sum(1 for f in fiches if f.a_totaux)} cultures par département de {PREMIERE_ANNEE} à {DERNIERE_ANNEE_DEPARTEMENTS}"
-        + (f" (manioc depuis {manioc})" if manioc and manioc > PREMIERE_ANNEE else "")
+        f"{sum(1 for f in fiches if f.a_totaux)} cultures par département de {PREMIERE_ANNEE} à {derniere}"
+        + (f" ({tardives})" if tardives else "")
         + " ; sésame par département seulement, données jusqu'en 2016.",
         (f"Rendement national FAOSTAT (rendement seul, série distincte) de {apres[0]} à {apres[-1]}." if apres
-         else "Pas de rendement national FAOSTAT après 2021."),
-        MENTION_SANS_DONNEES + ".",
-    ]
+         else f"Pas de rendement national FAOSTAT après {derniere}."),
+    ] + ([mention_sans_donnees + "."] if sans_donnees else [])
     b.ajouter(
         cles.obs_filtres(),
         FiltresObservatoire(
-            cultures=fiches, sans_donnees=SANS_DONNEES, mention_sans_donnees=MENTION_SANS_DONNEES, annees=annees,
-            derniere_annee_departements=DERNIERE_ANNEE_DEPARTEMENTS, derniere_annee_faostat=annees_fao[-1] if annees_fao else None,
+            cultures=fiches, sans_donnees=sans_donnees, mention_sans_donnees=mention_sans_donnees, annees=annees,
+            derniere_annee_departements=derniere, derniere_annee_faostat=annees_fao[-1] if annees_fao else None,
             zones=zones, couverture=couverture, sources=SOURCES,
         ),
-        FiltresObservatoire, table_series, None, AV_SERIES,
+        FiltresObservatoire, table_series, None, av_series,
     )
 
     # ---- rang et part nationale : par (culture, niveau, indicateur, année)
@@ -189,7 +200,7 @@ def construire_observatoire(b: Any, series: list, objectifs: list, index: Any) -
 
     # ---- indicateurs : (année, culture, zone)
     for c in cultures:
-        avert = AV_SERIES + ([AV_RIZ] if c.startswith("RIZ") else [])
+        avert = av_series + ([AV_RIZ] if c.startswith("RIZ") else [])
         for z in zones_culture[c]:
             nom, niv = nom_zone[z]
             vals = {ind: valeurs(c, z, ind) for ind in INDICATEURS}
@@ -233,7 +244,8 @@ def construire_observatoire(b: Any, series: list, objectifs: list, index: Any) -
                                              ecart_moyenne_10_ans_pct=ecart_f)
                 b.ajouter(
                     cles.obs_indicateurs(a, c, z),
-                    IndicateursObservatoire(annee=a, culture=c, niveau=niv, code_zone=z, zone=nom, indicateurs=lignes, rendement_faostat=point_fao),
+                    IndicateursObservatoire(annee=a, culture=c, niveau=niv, code_zone=z, zone=nom, derniere_annee_departements=derniere,
+                                            indicateurs=lignes, rendement_faostat=point_fao),
                     IndicateursObservatoire, table_series, {"annee": a, "culture": c, "zone": z}, avert,
                 )
 
@@ -245,12 +257,12 @@ def construire_observatoire(b: Any, series: list, objectifs: list, index: Any) -
 
     # ---- séries : (culture, zone, indicateur)
     for c in cultures:
-        avert = AV_SERIES + ([AV_RIZ] if c.startswith("RIZ") else [])
+        avert = av_series + ([AV_RIZ] if c.startswith("RIZ") else [])
         for z in zones_culture[c]:
             nom, niv = nom_zone[z]
             for ind in INDICATEURS:
                 points = []
-                for a in range(PREMIERE_ANNEE, DERNIERE_ANNEE_DEPARTEMENTS + 1):
+                for a in range(PREMIERE_ANNEE, derniere + 1):
                     r = par_zone[(c, z)].get(a)
                     v = getattr(r, COLONNE[ind]) if r else None
                     points.append(PointSerie(
@@ -282,7 +294,7 @@ def construire_observatoire(b: Any, series: list, objectifs: list, index: Any) -
                     cles.obs_serie(c, z, ind),
                     SerieObservatoireReponse(
                         culture=c, indicateur=ind, unite=UNITES[ind], niveau=niv, code_zone=z, zone=nom,
-                        mention_arret=MENTION_ARRET, points=points, serie_faostat=serie_fao,
+                        derniere_annee_departements=derniere, mention_arret=mention_arret, points=points, serie_faostat=serie_fao,
                         note_faostat=NOTE_FAOSTAT if niv == "PAYS" else None, points_officiels=officiels_pts, reference_rendement=reference,
                     ),
                     SerieObservatoireReponse, table_series, {"culture": c, "zone": z, "indicateur": ind}, avert,
@@ -291,7 +303,7 @@ def construire_observatoire(b: Any, series: list, objectifs: list, index: Any) -
     # ---- carte et classement des départements : (année, culture, indicateur)
     departements = sorted(index.departements.items())
     for c in cultures:
-        avert = AV_SERIES + ([AV_RIZ] if c.startswith("RIZ") else [])
+        avert = av_series + ([AV_RIZ] if c.startswith("RIZ") else [])
         for ind in INDICATEURS:
             for a in annees:
                 lignes, classes = [], []

@@ -30,9 +30,9 @@ Risque connu : la page 2 peut déborder sur une 3e page si les sources et contra
 - Test pytest instable vu une fois, à surveiller.
 
 ## Données à demander au ministère (DA / DAPSA)
-- Productions et surfaces 2022-2025 par département.
+- Productions et surfaces 2023-2025 par département (2022 et le fonio : Enquête agricole annuelle, ajoutée le 08/12/2026).
 - Riz 2021 complet.
-- Oignon et fonio.
+- Oignon ; fonio dans plus de départements (5 à 8 aujourd'hui).
 - Sésame après 2016.
 - Série officielle des taux de couverture des besoins.
 - Convention d'année de campagne.

@@ -70,6 +70,7 @@ export function MarquesRendement({ ligne, quoi }: { ligne: PrevisionRendement; q
     <span className="flex flex-wrap gap-1.5">
       <Marque ton={fiable ? 'ferme' : 'neutre'}>{fiable ? "Prévision de l'année" : quoi === 'alerte' ? 'Risque habituel' : 'Récolte habituelle'}</Marque>
       {ligne.type_prevision === 'PROJECTION_NON_EVALUEE' && <Marque>Projection non vérifiable</Marque>}
+      {ligne.type_prevision === 'CONTROLE_HORS_ECHANTILLON' && <Marque>Comparée à la récolte observée</Marque>}
     </span>
   )
 }

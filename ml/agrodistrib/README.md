@@ -3,12 +3,12 @@
 **Bouton dans l'application : « Répartir un stock »** (ONG, services de l'État).
 
 ## La question
-Une organisation a un stock (par exemple 20 000 t de NPK 15-15-15 pour le mil). Comment le répartir entre les zones, les régions ou les départements ?
+Une organisation a un stock (par exemple 20 000 t de NPK 15-10-10 pour le mil). Comment le répartir entre les zones, les régions ou les départements ?
 
 AgroDistrib **propose** des répartitions. Il ne prévoit rien. L'organisation compare les propositions, les ajuste et valide ; la quantité validée est saisie dans l'application, pas ici. Le stock d'une organisation n'est jamais mélangé à celui d'une autre.
 
 ## La méthode (validée le 18/11/2026)
-Le **prorata multicritère**, retenu par la comparaison de 6 méthodes ([`docs/technique/rapport-comparaison-modeles.md`](../../docs/technique/rapport-comparaison-modeles.md), section 5). Chaque couple département × culture reçoit une part proportionnelle à :
+Le **prorata multicritère**, retenu par la comparaison de 6 méthodes ([`docs/technique/rapport-comparaison-modeles.md`](../../docs/technique/rapport-comparaison-modeles.md), section 5). Relancée le 08/12/2026 sur les doses PIA, la règle de choix de la comparaison place l'optimisation linéaire devant ; l'équipe garde le prorata multicritère (décision du 08/12/2026), bien plus stable quand les scores bougent. Chaque couple département × culture reçoit une part proportionnelle à :
 
 ```
 besoin × (0,5 + α × valeur indicative + (1 − α) × vulnérabilité)
@@ -39,7 +39,7 @@ Chaque demande rend **trois scénarios**, plus celui du décideur si son α est 
 Pour chacun, les indicateurs sont comparés au **prorata du besoin** (chaque département reçoit la même part de son besoin). On voit ainsi ce que l'on gagne et ce que l'on perd. Vulnérabilité et valeur indicative tirent en sens inverse (corrélation de rang −0,56) : aucun scénario ne gagne sur les deux à la fois.
 
 ## Règles
-- **Intrants répartis** : `NPK_15_15_15`, `UREE`, `DAP_18_46_0`, `FUMIER` (t/ha), `SEMENCES`. Les éléments (N, P₂O₅, K₂O) et l'eau d'irrigation ne se répartissent pas : on répartit un stock de produit.
+- **Intrants répartis** : `NPK_15_15_15`, `NPK_15_10_10` et `NPK_6_20_10` (formules PIA, depuis le 08/12/2026), `UREE`, `DAP_18_46_0`, `FUMIER` (t/ha), `SEMENCES`. Un produit hors de la formule d'une culture a un besoin de 0 dans le mart (« pas dans la formule ») : le couple ne reçoit rien et n'est pas une dose à saisir. Les éléments (N, P₂O₅, K₂O) et l'eau d'irrigation ne se répartissent pas : on répartit un stock de produit.
 - **Dose manquante** : le couple n'est pas servi et figure dans `doses_a_saisir`. Le décideur peut saisir une dose (`--dose CULTURE=DOSE`). Elle ne s'applique qu'aux couples sans dose et **ne remplace jamais une dose existante**. Ces couples portent le statut `SAISIE_DECIDEUR`.
 - **Statut de la dose** (`VALIDEE`, `A_CONFIRMER`, `NON_VERIFIEE`, `SAISIE_DECIDEUR`) : repris sur chaque ligne et chaque territoire. Aujourd'hui, aucune dose n'est validée.
 - **Critère vide** (vulnérabilité de Dakar, valeur du manioc) : remplacé par la **médiane** des autres lignes de la répartition, et signalé dans `critere_impute`. Jamais par 0, ce qui pénaliserait la ligne en silence.
@@ -49,28 +49,30 @@ Pour chacun, les indicateurs sont comparés au **prorata du besoin** (chaque dé
 - **Saison sèche** : la probabilité climatologique du mart, pas la prévision du modèle 1. En 2026, le modèle 1 donne 22 % pour tous les départements : il ne les départagerait pas.
 
 ## Le cas de démonstration
-20 000 t de NPK 15-15-15 pour le mil, réparties par zone. 41 départements, besoin de 120 318 t (16,6 % couvert).
+20 000 t de NPK 15-10-10 (formule PIA du mil) pour le mil, réparties par zone. 32 départements (la Casamance reçoit
+du NPK 15-15-15, dose Tounkara 2022), besoin de 129 490 t (15,4 % couvert). Avant le 08/12/2026 : NPK 15-15-15,
+41 départements.
 
 | Scénario | Couverture min – max | Gini | Ciblage vulnérabilité | Valeur indicative |
 |---|---|---|---|---|
-| Équité (α = 0) | 9,5 – 24,6 % | 0,12 | +4,4 % | −4,0 % |
-| **Équilibré (α = 0,5)** | **12,7 – 21,6 %** | **0,06** | **+0,9 %** | **+0,8 %** |
-| Rendement (α = 1) | 12,4 – 26,1 % | 0,11 | −3,2 % | +6,6 % |
+| Équité (α = 0) | 8,7 – 22,5 % | 0,12 | +4,0 % | −2,8 % |
+| **Équilibré (α = 0,5)** | **11,9 – 20,2 %** | **0,06** | **+1,3 %** | **0,0 %** |
+| Rendement (α = 1) | 12,1 – 25,3 % | 0,09 | −2,1 % | +3,5 % |
 
-Les quantités par département sont celles de la comparaison (testé). Les gains diffèrent de 0,1 à 0,2 point de ceux du rapport : la comparaison les calculait à partir de moyennes déjà arrondies.
+Quantités par département, moyennes, Gini et gains : ceux de la comparaison (testé).
 
-**Limite** : seul le mil a une dose d'engrais dans toutes les zones (à confirmer). Pour l'arachide, le niébé ou le sésame, il faut saisir une dose.
+**Limite** : toutes les doses sont `A_CONFIRMER`. Les cultures sans dose pour un produit (manioc, sésame, pastèque, tomate, coton) demandent une dose saisie.
 
 ## Utiliser
 Depuis la racine du dépôt :
 
 ```bash
-venv/bin/python -m ml.agrodistrib.repartir --intrant NPK_15_15_15 --culture "MIL (SOUNA)" \
+venv/bin/python -m ml.agrodistrib.repartir --intrant NPK_15_10_10 --culture "MIL (SOUNA)" \
     --stock 20000 --niveau ZONE --campagne 2026
 
 # plusieurs cultures, une dose saisie, un α choisi
-venv/bin/python -m ml.agrodistrib.repartir --intrant NPK_15_15_15 --culture "MIL (SOUNA)" --culture NIÉBÉ \
-    --dose NIÉBÉ=100 --stock 20000 --niveau REGION --alpha 0.3
+venv/bin/python -m ml.agrodistrib.repartir --intrant NPK_15_10_10 --culture "MIL (SOUNA)" --culture SÉSAME \
+    --dose SÉSAME=100 --stock 20000 --niveau REGION --alpha 0.3
 ```
 
 Depuis Python (pour l'API) : `ml.agrodistrib.moteur.proposer_scenarios(territoires, code_intrant, cultures, stock_t, niveau, alpha, doses_saisies, campagne)`. Le module ne lit ni n'écrit rien : il reçoit la table `MART_TERRITOIRES_AGRODISTRIB` et rend un objet `Propositions`.

@@ -61,7 +61,7 @@ Les anciens marts `mart_saisons`, `mart_profil_agro`, `mart_adequation`, `mart_a
 - Les prévisions saisonnières ne sont pas encore produites par un modèle ML ; le jeu de données est prêt (`mart_ml_prevision_pluie`).
 - Les variétés référencées sont incomplètes et les doses de plusieurs cultures restent à documenter ou faire valider par l'ISRA et l'ANCAR (aucune dose validée aujourd'hui).
 - Les besoins sont des besoins de référence historiques, pas prévisionnels. Les stocks, scénarios et allocations d'AgroDistrib attendent les tables de l'application ; les anciennes simulations (`D_SCENARIOS_REPARTITION`) ne sont pas de vrais scénarios.
-- Les rendements historiques ont leurs propres limites de couverture : campagnes observées de 1981 à 2021, superficie récoltée jusqu'en 2015 puis semée.
+- Les rendements historiques ont leurs propres limites de couverture : campagnes observées de 1981 à 2022 (2022 et le fonio : Enquête agricole annuelle, variable `eaa_chargee`), superficie récoltée jusqu'en 2015 puis semée.
 - Les contours des départements (GADM 4.1) ne sont pas encore chargés ; tout est prêt derrière la variable `geo_departements_charge`.
 - La couche bleue de `mart_carte_opportunites` attend les sources eau (`SALTIS.RAW.E_*`) ; tout est prêt derrière la variable `eau_chargee`. Voir [`docs/technique/carte-opportunites.md`](../docs/technique/carte-opportunites.md).
 - Pour fonctionner, chaque table de `SALTIS.RAW` doit avoir des colonnes portant les noms des en-têtes du CSV correspondant. Si Snowflake crée des colonnes comme `C1`, `C2`, le chargement du fichier doit être corrigé avant d'exécuter le modèle `stg_` associé.

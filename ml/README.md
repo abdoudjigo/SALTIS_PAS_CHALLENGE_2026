@@ -229,7 +229,7 @@ En secours, les mêmes informations se trouvent dans les CSV `c_besoins_departem
 
 ### Cas de démonstration réaliste avec les données actuelles
 
-**20 000 t de NPK 15-15-15 pour le mil**, campagne 2026, réparties par zone. Le besoin calculé est d'environ 120 000 t sur 41 départements : la quantité ne couvre qu'une partie du besoin, donc les priorités comptent.
+**20 000 t de NPK 15-10-10 pour le mil** (formule PIA, hors Casamance), campagne 2026, réparties par zone. Le besoin calculé est d'environ 129 000 t sur 32 départements : la quantité ne couvre qu'une partie du besoin, donc les priorités comptent.
 
 ---
 

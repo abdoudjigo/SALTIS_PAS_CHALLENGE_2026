@@ -46,8 +46,11 @@ class PrevisionRendement(Territoire, Trace):
     culture: str = Field(examples=["ARACHIDE"])
     annee: int = Field(examples=[2012])
     moment_prevision: Moment
-    type_prevision: Literal["RETROSPECTIVE_VALIDATION", "RETROSPECTIVE_TEST", "PROJECTION_NON_EVALUEE"] = Field(
-        description="PROJECTION_NON_EVALUEE : 2022-2025, invérifiable (superficies semées après 2016)"
+    type_prevision: Literal[
+        "RETROSPECTIVE_VALIDATION", "RETROSPECTIVE_TEST", "CONTROLE_HORS_ECHANTILLON", "PROJECTION_NON_EVALUEE"
+    ] = Field(
+        description="CONTROLE_HORS_ECHANTILLON : 2022, jamais appris, comparé au rendement observé (Enquête agricole annuelle) ; "
+        "PROJECTION_NON_EVALUEE : 2023-2035, invérifiable (superficies semées après 2016)"
     )
     tendance_kg_ha: float | None = Field(description="Rendement habituel : moyenne des 10 campagnes précédentes")
     rendement_bas_kg_ha: float | None = Field(description="Année difficile (1 chance sur 10 de faire moins)")

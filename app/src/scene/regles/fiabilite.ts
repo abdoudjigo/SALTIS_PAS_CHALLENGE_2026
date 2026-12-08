@@ -71,7 +71,8 @@ export function phrasesFiabilite(lignes: EvaluationModele[], { modele, moment, c
 // Les rappels de l'API parlent aux développeurs : on traduit les codes, on écarte les consignes de routage.
 const CODES: [RegExp, string][] = [
   [/FIN_MAI/g, 'fin mai'], [/FIN_JUIN/g, 'fin juin'], [/FIN_JUILLET/g, 'fin juillet'], [/FIN_AOUT/g, 'fin août'],
-  [/PROJECTION_NON_EVALUEE \(2022-2025\) : invérifiable/g, 'Projections depuis 2022 : invérifiables (pas de récolte observée comparable)'],
+  [/CONTROLE_HORS_ECHANTILLON \(2022\) : jamais appris, comparé à la récolte observée/g, 'Campagne 2022 : prévision faite sans connaître la récolte, puis comparée à la récolte observée'],
+  [/PROJECTION_NON_EVALUEE \(2023-2035\) : invérifiable/g, 'Projections depuis 2023 : invérifiables (pas de récolte observée comparable)'],
   [/PROJECTION_NON_EVALUEE/g, 'projection non vérifiable'],
   [/alerte_fiable ou rendement_fiable est vrai/g, "c'est signalé « prévision de l'année »"],
   [/alerte_fiable est vrai/g, "c'est signalé"],
