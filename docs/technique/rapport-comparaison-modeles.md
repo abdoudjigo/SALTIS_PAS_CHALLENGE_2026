@@ -138,7 +138,29 @@ Test, moment par moment (Brier skill score) :
 
 AgroDistrib propose une répartition : il n'y a ni « bonne réponse » observée, ni donnée de réponse aux engrais. **Ce n'est donc pas une validation au sens des parties 1 et 2**, mais une comparaison de 6 méthodes au prorata du besoin, sur des critères vérifiables.
 
-Cas du README : **20 000 t de NPK 15-15-15 pour le mil**, 41 départements, besoin de 120 318 t (16,6 % du besoin couvert).
+Cas du README : **20 000 t de NPK 15-10-10 pour le mil**, la formule PIA du mil hors Casamance, 32 départements,
+besoin de 129 490 t (15,4 % du besoin couvert). Relancé le 08/12/2026 : jusque-là le cas était le NPK 15-15-15 sur
+41 départements (besoin 120 318 t), qui n'existe plus depuis les doses PIA (le mil n'a du NPK 15-15-15 qu'en Casamance,
+dose Tounkara 2022). Le tableau d'origine est gardé plus bas.
+
+| Méthode | Départements servis | Couverture min – max | Inégalité (Gini) | Ciblage vulnérabilité | Valeur indicative | Stock déplacé si scores ± 10 % |
+|---|---|---|---|---|---|---|
+| *Référence : prorata du besoin* | *32* | *15,4 – 15,4 %* | *0,00* | *0* | *0* | *0 %* |
+| Parts égales plafonnées | 32 | 5,6 – 100 % | 0,47 | +0,6 % | +6,4 % | 0 % |
+| Prorata pondéré par la vulnérabilité | 32 | 8,7 – 22,5 % | 0,12 | +4,0 % | −2,8 % | 1,2 % |
+| Prorata pondéré par la valeur indicative | 32 | 12,1 – 25,3 % | 0,09 | −2,1 % | +3,5 % | 0,9 % |
+| **Prorata multicritère** (retenu le 18/11/2026, confirmé le 08/12/2026) | **32** | **11,9 – 20,2 %** | **0,06** | **+1,3 %** | **0,0 %** | **0,8 %** |
+| Priorité stricte (glouton) | 10 | 0 – 100 % | 0,70 | +24,5 % | +10,2 % | 31,6 % |
+| Optimisation linéaire bornée | 32 | 7,7 – 46,3 % | 0,41 | +12,5 % | +2,1 % | 12,7 % |
+
+« Ciblage vulnérabilité » et « valeur indicative » : écart au prorata de la vulnérabilité moyenne, et de la valeur indicative moyenne, d'une tonne répartie, calculé sur des moyennes non arrondies (depuis le 08/12/2026). Toutes les méthodes répartissent exactement 20 000 t et ne dépassent jamais le besoin.
+
+- **Vulnérabilité et valeur indicative tirent toujours en sens inverse** (corrélation de rang −0,54).
+- **La priorité stricte reste à écarter** : 22 départements ne reçoivent rien (dont 100 302 t de besoin dans le Bassin arachidier), et près d'un tiers du stock change de destination quand les scores bougent de 10 %.
+- **Ce qui change : la règle de choix désigne maintenant l'optimisation linéaire bornée.** Avec 32 départements, son plancher sert tout le monde et elle gagne sur les deux critères (+12,5 % et +2,1 %, la plus forte somme). La règle (contraintes respectées, tous servis, pas moins bien que le prorata sur les deux critères, puis la plus forte somme) la place devant le prorata multicritère (+1,3 % et 0,0 %), toujours admissible. Ses défauts restent : chaque département est servi au plancher ou au plafond, fixés à la main (0,5 et 3 fois le taux moyen), et **12,7 % du stock se déplace** quand les scores, relatifs et indicatifs, bougent de 10 %, contre 0,8 % pour le prorata multicritère. La règle ne compte pas la stabilité.
+- **Décision de l'équipe (08/12/2026) : le prorata multicritère est gardé**, pour sa stabilité (0,8 % de stock déplacé contre 12,7 %) et parce que son paramètre α laisse au décideur l'arbitrage entre équité et rendement. La règle mécanique n'est pas modifiée : la colonne `retenu` de `comparaison_agrodistrib.csv` désigne l'optimisation linéaire, la décision ci-dessus prime. Moteur et application inchangés.
+
+Tableau d'origine (18/11/2026, NPK 15-15-15, 41 départements, besoin 120 318 t, 16,6 % couvert) :
 
 | Méthode | Départements servis | Couverture min – max | Inégalité (Gini) | Ciblage vulnérabilité | Valeur indicative | Stock déplacé si scores ± 10 % |
 |---|---|---|---|---|---|---|
@@ -150,17 +172,14 @@ Cas du README : **20 000 t de NPK 15-15-15 pour le mil**, 41 départements, beso
 | Priorité stricte (glouton) | 17 | 0 – 100 % | 0,59 | −6,8 % | +60,9 % | 24,9 % |
 | Optimisation linéaire bornée | 41 | 8,3 – 49,9 % | 0,39 | −2,0 % | +26,4 % | 11,9 % |
 
-« Ciblage vulnérabilité » et « valeur indicative » : écart au prorata de la vulnérabilité moyenne, et de la valeur indicative moyenne, d'une tonne répartie. Toutes les méthodes répartissent exactement 20 000 t et ne dépassent jamais le besoin.
+Conclusions du 18/11/2026 sur ce cas :
+- les zones les plus vulnérables (Vallée du fleuve, Ferlo, Bassin arachidier) sont aussi celles où la saison permet le moins de valoriser l'engrais : aucune méthode ne gagnait sur les deux critères ;
+- l'optimisation linéaire gagnait 26 % de valeur indicative mais perdait en ciblage, avec 12 % du stock déplacé quand les scores bougent ;
+- **le prorata multicritère était retenu** : seule méthode à ne faire moins bien que le prorata sur aucun critère, tous les départements servis, répartition stable. Son paramètre α est l'arbitrage rendement / équité du décideur (α = 0 : prorata pondéré par la vulnérabilité ; α = 1 : par la valeur indicative). Son gain à α = 0,5 est faible : **l'intérêt est de laisser le décideur déplacer α en voyant ce qu'il gagne et ce qu'il perd**.
 
-- **Vulnérabilité et valeur indicative tirent en sens inverse** (corrélation de rang −0,56) : les zones les plus vulnérables (Vallée du fleuve, Ferlo, Bassin arachidier) sont aussi celles où la saison permet le moins de valoriser l'engrais. Aucune méthode ne gagne sur les deux à la fois ; il faut un arbitrage, et il revient au décideur.
-- **La priorité stricte est à écarter** : 24 départements ne reçoivent rien, dont tout le Bassin arachidier (78 % du besoin), et un quart du stock change de destination quand les scores bougent de 10 %. Or ces scores sont relatifs et indicatifs.
-- **L'optimisation linéaire** gagne 26 % de valeur indicative, mais elle sert chaque département soit au plancher, soit au plafond : le résultat dépend entièrement de bornes fixées à la main, et 12 % du stock se déplace quand les scores bougent.
-- **Le prorata multicritère est retenu** : c'est la seule méthode à ne faire moins bien que le prorata ni sur le ciblage ni sur la valeur indicative, avec tous les départements servis et une répartition stable. Son paramètre α est exactement l'arbitrage rendement / équité prévu pour le décideur : α = 0 donne le prorata pondéré par la vulnérabilité, α = 1 le prorata pondéré par la valeur indicative.
-- Son gain à α = 0,5 est faible (+1 % et +0,6 %) : au milieu, les deux critères se compensent. **L'intérêt de la méthode est de laisser le décideur déplacer α en voyant ce qu'il gagne et ce qu'il perd**, pas de proposer un optimum.
+> **Note (18/11/2026, complétée le 08/12/2026)** : le moteur `agrodistrib-v1` ([`ml/agrodistrib/`](../../ml/agrodistrib/README.md)) reproduit ces répartitions département par département (testé à 0,05 t près), avec les mêmes moyennes, le même Gini et, depuis que la comparaison calcule ses gains sans arrondi intermédiaire, les mêmes gains.
 
-> **Note (18/11/2026)** : le moteur `agrodistrib-v1` ([`ml/agrodistrib/`](../../ml/agrodistrib/README.md)) reproduit ces répartitions département par département (testé à 0,05 t près), avec les mêmes moyennes et le même Gini. Il calcule les gains sans arrondi intermédiaire et trouve, pour le prorata multicritère, **+0,9 %** de ciblage et **+0,8 %** de valeur indicative. Les +1,0 % et +0,6 % du tableau venaient de moyennes déjà arrondies à 3 décimales. Les écarts sont de 0,1 à 0,2 point et ne changent aucune conclusion.
-
-Limites : un seul cas testé (seul le mil a une dose dans toutes les zones) ; la « valeur indicative » repose sur un potentiel de gain de zone, non additif, qui ne distingue pas les départements d'une même zone ; la répartition est calculée par département, les niveaux zone et région s'obtenant par somme.
+Limites : un seul cas testé (le mil, NPK 15-10-10 hors Casamance) ; la « valeur indicative » repose sur un potentiel de gain de zone, non additif, qui ne distingue pas les départements d'une même zone ; la répartition est calculée par département, les niveaux zone et région s'obtenant par somme.
 
 ## 6. Ce qu'il faut retenir pour l'application
 

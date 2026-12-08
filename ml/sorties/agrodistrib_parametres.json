@@ -1,7 +1,7 @@
 {
   "methode": "Prorata multicritère",
   "version_algorithme": "agrodistrib-v1",
-  "code_intrant": "NPK_15_15_15",
+  "code_intrant": "NPK_15_10_10",
   "unite_dose": "kg/ha",
   "cultures": [
     "MIL (SOUNA)"
@@ -13,5 +13,5 @@
   "doses_saisies": {},
   "probabilite_saison_seche": "climatologie (MART_TERRITOIRES_AGRODISTRIB.proba_saison_seche_pct)",
   "critere_vide": "médiane des autres lignes, signalée dans critere_impute",
-  "date_calcul": "2026-11-18"
+  "date_calcul": "2026-12-08"
 }

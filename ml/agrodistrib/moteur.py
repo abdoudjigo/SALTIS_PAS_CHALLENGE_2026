@@ -35,6 +35,10 @@ PLANCHER_POIDS = 0.5   # part du poids indépendante des critères : tout couple
 INTRANTS = {
     #  code           colonne de besoin du mart        statut de la dose            unité de dose  t par unité × ha
     "NPK_15_15_15": ("besoin_npk_15_15_15_t",      "statut_validation_engrais", "kg/ha", 0.001),
+    # Formules PIA (ref_doses_pia) : mil hors Casamance, arachide, niébé. Hors formule, le mart écrit un besoin de 0
+    # (« pas dans la formule ») : ces couples ne reçoivent rien.
+    "NPK_15_10_10": ("besoin_npk_15_10_10_t",      "statut_validation_engrais", "kg/ha", 0.001),
+    "NPK_6_20_10":  ("besoin_npk_6_20_10_t",       "statut_validation_engrais", "kg/ha", 0.001),
     "UREE":         ("besoin_uree_t",              "statut_validation_engrais", "kg/ha", 0.001),
     "DAP_18_46_0":  ("besoin_dap_t",               "statut_validation_engrais", "kg/ha", 0.001),
     "FUMIER":       ("besoin_fumier_t",            "statut_validation_engrais", "t/ha",  1.0),

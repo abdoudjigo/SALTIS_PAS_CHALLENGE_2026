@@ -9,8 +9,9 @@ donc pas mesurer une erreur. Les 6 méthodes sont comparées à la référence �
 sur des critères vérifiables : contraintes respectées, équité, ciblage des départements
 vulnérables, valeur indicative, stabilité quand les scores bougent.
 
-Cas de démonstration du README : 20 000 t de NPK 15-15-15 pour le mil (besoin ≈ 120 000 t,
-41 départements). Lit MARTS.MART_TERRITOIRES_AGRODISTRIB (copie locale), écrit
+Cas de démonstration du README : 20 000 t de NPK 15-10-10 pour le mil, la formule PIA du mil hors Casamance
+(besoin ≈ 129 000 t, 32 départements ; la Casamance reçoit du NPK 15-15-15, dose Tounkara 2022). Jusqu'au 08/12/2026
+le cas était le NPK 15-15-15 sur 41 départements, avant les doses PIA. Lit MARTS.MART_TERRITOIRES_AGRODISTRIB (copie locale), écrit
 ml/sorties/comparaison_agrodistrib.csv et comparaison_agrodistrib_departements.csv.
 """
 
@@ -23,7 +24,8 @@ from scipy.optimize import brentq, linprog
 from ml.commun.donnees import lire
 
 SORTIES = Path(__file__).resolve().parents[1] / "sorties"
-CULTURE, BESOIN, STOCK_T = "MIL (SOUNA)", "besoin_npk_15_15_15_t", 20_000.0
+CULTURE, BESOIN, STOCK_T = "MIL (SOUNA)", "besoin_npk_15_10_10_t", 20_000.0
+PRODUIT = "NPK 15-10-10"
 POIDS_RENDEMENT = 0.5      # arbitrage rendement / équité du décideur (0 = équité seule, 1 = rendement seul)
 PLANCHER, PLAFOND = 0.5, 3.0   # optimisation : taux de couverture entre 0,5 et 3 fois le taux moyen
 BRUIT, TIRAGES = 0.10, 300     # stabilité : scores perturbés de ± 10 %
@@ -123,22 +125,27 @@ def main():
             "vulnerabilite_moyenne_d_une_tonne": round(float(x @ v / x.sum()), 3),
             "valeur_indicative_d_une_tonne": round(float(x @ e / x.sum()), 3),
             "stock_deplace_si_scores_perturbes_pct": round(100 * stabilite(f, b, v, e, x), 1),
+            # Moyennes non arrondies : les gains se calculent sur elles (comme le moteur ml/agrodistrib).
+            "_v": float(x @ v / x.sum()), "_e": float(x @ e / x.sum()),
         })
     c = pd.DataFrame(lignes)
     ref = c[c.type == "REFERENCE"].iloc[0]
-    c["gain_ciblage_vulnerabilite_pct"] = (100 * (c.vulnerabilite_moyenne_d_une_tonne / ref.vulnerabilite_moyenne_d_une_tonne - 1)).round(1)
-    c["gain_valeur_indicative_pct"] = (100 * (c.valeur_indicative_d_une_tonne / ref.valeur_indicative_d_une_tonne - 1)).round(1)
+    c["gain_ciblage_vulnerabilite_pct"] = (100 * (c._v / ref._v - 1)).round(1)
+    c["gain_valeur_indicative_pct"] = (100 * (c._e / ref._e - 1)).round(1)
+    c = c.drop(columns=["_v", "_e"])
 
     # Règle de choix, sans vérité observée : (1) contraintes respectées et aucun département à zéro ;
     # (2) ne fait pas moins bien que le prorata sur le ciblage ET sur la valeur indicative ;
     # (3) parmi celles-là, la plus forte somme des deux gains.
+    # Règle mécanique, qui ne compte pas la stabilité : depuis le cas NPK 15-10-10 (08/12/2026) elle désigne
+    # l'optimisation linéaire ; l'équipe a gardé le prorata multicritère (rapport-comparaison-modeles.md, section 5).
     admissible = (c.type == "METHODE") & ~c.depasse_le_besoin & (c.nb_departements_servis == len(t)) \
         & (c.gain_ciblage_vulnerabilite_pct >= 0) & (c.gain_valeur_indicative_pct >= 0)
     c["admissible"] = admissible
     total = (c.gain_ciblage_vulnerabilite_pct + c.gain_valeur_indicative_pct).where(admissible)
     c["retenu"] = (total == total.max()) & admissible
     c.insert(0, "partie", "3 - AgroDistrib")
-    c.insert(1, "cas", f"{STOCK_T:.0f} t de NPK 15-15-15, {CULTURE}, {len(t)} départements, besoin {b.sum():.0f} t")
+    c.insert(1, "cas", f"{STOCK_T:.0f} t de {PRODUIT}, {CULTURE}, {len(t)} départements, besoin {b.sum():.0f} t")
 
     SORTIES.mkdir(exist_ok=True)
     c.to_csv(SORTIES / "comparaison_agrodistrib.csv", index=False)
