@@ -13,6 +13,7 @@ import json
 import math
 import re
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -69,22 +70,35 @@ MOTS_HORS_CHAMP = tuple(normaliser(m) for t in ("phytosanitaire", "pastorale", "
     "lutte contre", "protection des vegetaux", "protection des cultures", "traitement phyto", "pesticide", "insecticide")
 
 
+def _un_des(mots_: Iterable[str]) -> re.Pattern[str]:
+    """Une seule expression pour toute une liste de mots, compilée une fois (même règle : mot non précédé d'une lettre)."""
+    formes = sorted({re.escape(normaliser(m)) for m in mots_}, key=len, reverse=True)
+    return re.compile(rf"(?<![a-z])(?:{'|'.join(formes)})")
+
+
+_HORS_CHAMP = _un_des(MOTS_HORS_CHAMP)
+_THEMES = {theme: _un_des(THEMES[theme][0]) for theme in ORDRE_THEMES}
+
+
 def hors_champ(phrase: str) -> bool:
-    t = normaliser(phrase)
-    return any(re.search(rf"(?<![a-z]){re.escape(normaliser(m))}", t) for m in MOTS_HORS_CHAMP)
+    return _HORS_CHAMP.search(normaliser(phrase)) is not None
 
 
+# Calculé une fois par bulletin et par section : le texte d'un bulletin ne change pas (sans ce cache, 3 à 35 ms par
+# question, pris sur la boucle de l'API). Les listes rendues ne doivent pas être modifiées.
+@lru_cache(maxsize=4096)
 def phrases_gardees(b: "Bulletin", section: str) -> list[str]:
     if section in SECTIONS_HORS_CHAMP:
         return []
     return [p for p in phrases(b.sections.get(section, "")) if not hors_champ(p)]
 
 
+@lru_cache(maxsize=1024)
 def sommaire_garde(b: "Bulletin") -> list[dict]:
     return [s for s in b.sommaire if not any(m in normaliser(s["theme"]) for m in SOMMAIRE_HORS_CHAMP) and not hors_champ(s["texte"])]
 
 
-@dataclass
+@dataclass(eq=False)  # comparé et haché par identité : sert de clé aux caches ci-dessus
 class Bulletin:
     annee: int
     mois: int
@@ -131,10 +145,7 @@ def etendue_fr() -> str:
 
 
 def trouver_theme(texte_normalise: str) -> str | None:
-    for theme in ORDRE_THEMES:
-        if any(re.search(rf"(?<![a-z]){re.escape(normaliser(m))}", texte_normalise) for m in THEMES[theme][0]):
-            return theme
-    return None
+    return next((theme for theme in ORDRE_THEMES if _THEMES[theme].search(texte_normalise)), None)
 
 
 def trouver_mois(texte_normalise: str) -> int | None:

@@ -4,6 +4,7 @@
     uvicorn api.main:app --workers 4         (plusieurs workers partagent le même cache Redis)
 """
 
+import asyncio
 import logging
 import time
 from contextlib import asynccontextmanager
@@ -38,7 +39,13 @@ def creer_app(p: Parametres | None = None, cache: ServiceCache | None = None) ->
     async def cycle_de_vie(app: FastAPI):
         app.state.cache = cache or ServiceCache(p, creer_lecteur(p, tables_a_lire()))
         await app.state.cache.demarrer()
+        # Assistant : l'index des bulletins de l'ANACIM (≈ 0,2 s) est construit tout de suite, hors de la boucle,
+        # plutôt qu'au premier visiteur qui pose une question libre
+        from .voix import bulletins
+
+        prechargement = asyncio.get_running_loop().run_in_executor(None, bulletins._index)
         yield
+        await prechargement
         await app.state.cache.arreter()
 
     app = FastAPI(
