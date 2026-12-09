@@ -99,7 +99,7 @@ export const COULEURS_OPPORTUNITE: Record<NonNullable<CarteOpportunite['couleur_
   vert: VERT_500,
 }
 export const LEGENDE_OPPORTUNITES = [
-  { couleur: COULEURS_OPPORTUNITE.bleu, libelle: 'Eau pour la contre-saison' },
+  { couleur: COULEURS_OPPORTUNITE.bleu, libelle: 'Eau pour cultiver en saison sèche' },
   { couleur: COULEURS_OPPORTUNITE.jaune, libelle: 'Saison des pluies courte' },
   { couleur: COULEURS_OPPORTUNITE.vert, libelle: 'Saison des pluies longue' },
   { couleur: NON_DISPONIBLE, libelle: 'Non évaluée' },

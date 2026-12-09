@@ -18,14 +18,14 @@ export const EXPLICATION_AGRI: Record<string, string[]> = {
   semis: [
     'Quand semer.',
     'Cet écran donne la période de semis la moins risquée, culture par culture.',
-    'Semer trop tôt expose à un faux départ, quand la pluie s’arrête après les premières averses.',
+    'Si vous semez trop tôt, la pluie peut s’arrêter juste après et les graines sont perdues.',
   ],
   surface: [
     'Mes besoins.',
     'Indiquez votre culture et votre surface : la plateforme calcule les semences et les engrais nécessaires, et la récolte que vous pouvez en attendre.',
   ],
   contreSaison: [
-    'Contre-saison.',
+    'Cultiver en saison sèche.',
     'Cet écran montre l’eau disponible en saison sèche près de vos terres, et les cultures qu’elle permet.',
     'C’est un repérage indicatif, à vérifier sur place.',
   ],
