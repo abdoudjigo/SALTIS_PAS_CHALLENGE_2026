@@ -271,6 +271,8 @@ export default function Scene() {
 
   return (
     <div ref={racine} className="scene relative h-dvh overflow-hidden bg-encre-nuit text-white">
+      {/* Titre de la page pour les lecteurs d'écran (la carte n'a pas de titre visible) */}
+      <h1 className="sr-only">Carte Assaman & Suuf · {profil}</h1>
       {vue && cadre ? (
         <GardeCarte large={large} onEchec={signalerSansCarte}
           // « Ma parcelle » a sa propre liste (le département y suit la position du champ)
@@ -282,10 +284,19 @@ export default function Scene() {
         </Suspense>
         </GardeCarte>
       ) : (
-        <div className="grid h-full place-items-center px-6 text-center">
-          <p className={error ? 'text-soleil-500' : 'animate-pulse text-white/70'}>
-            {error ? `Les données ne répondent pas : ${error.message}` : 'La carte se prépare…'}
-          </p>
+        <div className="grid h-full place-items-center px-6 text-center" role={error ? 'alert' : 'status'}>
+          {error ? (
+            // Message clair et une action, plutôt que le détail technique de l'erreur (gardé dans la console)
+            <div className="max-w-sm">
+              <p className="text-soleil-500">Les données ne répondent pas pour le moment. Vérifiez votre connexion, puis réessayez.</p>
+              <button type="button" onClick={() => window.location.reload()}
+                className="mt-4 inline-flex min-h-11 items-center rounded-full bg-soleil-500 px-5 font-medium text-encre-nuit">
+                Réessayer
+              </button>
+            </div>
+          ) : (
+            <p className="animate-pulse text-white/70">La carte se prépare…</p>
+          )}
         </div>
       )}
       <Bulle ref={bulle} infobulle={sortie.infobulle} />
