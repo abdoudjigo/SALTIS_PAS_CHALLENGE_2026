@@ -8,6 +8,10 @@ import type { Departement } from '../../types/marts'
 import { CIEL_VIF, melanger, rvb, type Rvb } from './couleurs'
 import { centre, cleZone, coeur, SENEGAL, ZONE_PAR_CLE, type Contours, type ContoursZones, type Emprise, type LonLat } from './geo'
 
+/** Téléphone ou « économie de données » : on saute les décors qui téléchargent des tuiles (le vent). */
+const economie = () => window.matchMedia('(max-width: 767px)').matches
+  || Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData)
+
 export type Ambiance = 'clair' | 'jour' | 'aube' | 'crepuscule' | 'nuit'
 
 export interface Camera {
@@ -174,6 +178,8 @@ export default function Carte({ vue, contours, contoursZones, departements, depa
           basemap: {
             lightPreset: PRESETS[v.ambiance],
             theme: clair ? 'faded' : 'default',
+            // Pas de bâtiments ni d'arbres en 3D : invisibles à l'échelle du pays, ils coûtaient des tuiles en plus
+            show3dObjects: false,
             showPointOfInterestLabels: false,
             showTransitLabels: false,
             showPlaceLabels: !clair,
@@ -646,7 +652,7 @@ export default function Carte({ vue, contours, contoursZones, departements, depa
 
   useEffect(() => {
     const carte = carteRef.current
-    if (!carte || !prete || !vue.vent) return
+    if (!carte || !prete || !vue.vent || economie()) return
     // Le vent est un décor (prévisions mondiales GFS, jeu d'exemple de Mapbox), pas une donnée du projet
     carte.addSource('vent', { type: 'raster-array', url: 'mapbox://rasterarrayexamples.gfs-winds', tileSize: 512 })
     carte.addLayer({

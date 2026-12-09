@@ -55,15 +55,15 @@ export default function AlerteRecolte({ cadre, publier }: PropsMode) {
         : ne ? `Pas d'alerte sûre : ${pluriel(ne)} où la récolte est souvent mauvaise`
           : 'Aucune alerte récolte'
   const lignes: LigneCheck[] = etat !== 'ok' ? [] : fiche ? [
-    { etat: etatRisque(fiche), texte: `Risque que la récolte baisse beaucoup : **${pct(fiche.proba_chute_pct)}** (${libelle(fiche.culture).toLowerCase()})` },
-    { etat: 'info', texte: `D’habitude : **${pct(fiche.proba_chute_reference_pct)}** · classé ${classement.indexOf(fiche) + 1} sur ${classement.length}` },
+    { etat: etatRisque(fiche), texte: `Risque d’une mauvaise récolte (moins de 80 % de l’habitude) : **${pct(fiche.proba_chute_pct)}** (${libelle(fiche.culture).toLowerCase()})` },
+    { etat: 'info', texte: `Une année ordinaire : **${pct(fiche.proba_chute_reference_pct)}** · classé ${classement.indexOf(fiche) + 1} sur ${classement.length}` },
     fiche.alerte_fiable ? { etat: 'ok', texte: 'Cette alerte est sûre à ce moment de la saison' } : { etat: 'info', texte: 'C’est le risque d’une année ordinaire : pas encore de prévision pour cette année' },
   ] : [
-    n ? { etat: 'attention', texte: `**${pluriel(n)}** en alerte : la récolte risque de baisser beaucoup (au moins ${SEUIL_ALERTE_PCT} %)` }
+    n ? { etat: 'attention', texte: `**${pluriel(n)}** en alerte : au moins ${SEUIL_ALERTE_PCT} % de risque d’une mauvaise récolte (moins de 80 % de l’habitude)` }
       : { etat: 'info', texte: `Pas d’alerte sûre pour ${annee} : il est encore trop tôt pour prévoir cette récolte` },
-    ...(ne ? [{ etat: 'info' as const, texte: `**${pluriel(ne)}** où la récolte baisse souvent (au moins ${SEUIL_ALERTE_PCT} %), sans prévision pour cette année` }] : []),
-    ...(classement.length ? [{ etat: 'info' as const, texte: `Les plus touchés : ${(alertes.length ? alertes : classement).slice(0, 3).map((l) => `${l.departement} (**${pct(l.proba_chute_pct)}**)`).join(', ')}` }] : []),
-    ...(premier ? [{ etat: etatRisque(premier), texte: `${premier.departement} : **${pct(premier.proba_chute_pct)}**, contre ${pct(premier.proba_chute_reference_pct)} d’habitude` }] : []),
+    ...(ne ? [{ etat: 'info' as const, texte: `**${pluriel(ne)}** où une mauvaise récolte arrive souvent (au moins ${SEUIL_ALERTE_PCT} % des années), sans prévision pour cette année` }] : []),
+    ...(classement.length ? [{ etat: 'info' as const, texte: `Les plus exposés : ${(alertes.length ? alertes : classement).slice(0, 3).map((l) => `${l.departement} (**${pct(l.proba_chute_pct)}** de risque)`).join(', ')}` }] : []),
+    ...(premier ? [{ etat: etatRisque(premier), texte: `${premier.departement} : **${pct(premier.proba_chute_pct)}** de risque, contre ${pct(premier.proba_chute_reference_pct)} une année ordinaire` }] : []),
   ]
   const cleLignes = lignes.map((l) => l.texte).join('|')
 
@@ -86,7 +86,7 @@ export default function AlerteRecolte({ cadre, publier }: PropsMode) {
         const haut = Math.max(SEUIL_ALERTE_PCT + 10, ...classement.map((l) => l.proba_chute_pct ?? 0))
         return (
           <TableauDeBord titre={`Récolte ${annee} · risque de chute, vu à ${nomMoment(moment)}`} tuiles={[
-            { valeur: n, libelle: `départements en alerte : la récolte risque de baisser beaucoup (au moins ${SEUIL_ALERTE_PCT} %)`, etat: n ? 'non' : 'ok' },
+            { valeur: n, libelle: `départements en alerte : au moins ${SEUIL_ALERTE_PCT} % de risque d’une mauvaise récolte`, etat: n ? 'non' : 'ok' },
             { valeur: ne, libelle: 'où la récolte est souvent mauvaise (pas de prévision cette année)', etat: ne ? 'attention' : 'ok' },
             { valeur: premier ? pct(premier.proba_chute_pct) : '—', libelle: premier ? `risque le plus haut : ${premier.departement} (${libelle(premier.culture).toLowerCase()})` : 'aucun risque calculé', etat: premier && estAlerte(premier) ? 'non' : 'info' },
             { valeur: classement.length, libelle: `départements avec des chiffres de récolte passés (${sansSerie.length} sans)`, etat: 'info' },
