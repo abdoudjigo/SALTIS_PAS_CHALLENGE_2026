@@ -7,6 +7,7 @@ Sans clé, en cas d'erreur ou de délai dépassé : None, et l'assistant cite le
 
 import json
 import logging
+import re
 import urllib.error
 import urllib.request
 
@@ -24,10 +25,27 @@ SYSTEME = (
 )
 
 
+# Numéro de téléphone (8 chiffres ou plus, espaces, points ou tirets permis), adresse e-mail, nom qu'on se donne
+_NUMERO = re.compile(r"\+?\d(?:[\s.\-]?\d){7,}")
+_EMAIL = re.compile(r"\S+@\S+\.\S+")
+# « je m'appelle Moussa Ndiaye », « mon nom est… », wolof « maa ngi tudd… », « sama tur… » (À FAIRE RELIRE) : un ou deux mots après
+_NOM = re.compile(r"(je m['’ ]?appelle|mon nom est|mon nom c['’ ]?est|moi c['’ ]?est|maa ngi tudd|sama tur(?: mooy)?|ma ngi tudd)"
+                  r"\s+[\wÀ-ÿ'’\-]+(?:\s+[A-ZÀ-Ý][\wÀ-ÿ'’\-]+)?", re.IGNORECASE)
+
+
+def anonymiser(texte: str) -> str:
+    """Retire d'une question ce qui identifie la personne (numéro, e-mail, nom donné) avant tout envoi hors du serveur
+    ou toute écriture dans un journal. Les années (2026) et surfaces (3 ha) restent : elles sont trop courtes."""
+    texte = _EMAIL.sub("[e-mail]", texte)
+    texte = _NUMERO.sub("[numéro]", texte)
+    return _NOM.sub(lambda m: f"{m.group(1)} [nom]", texte)
+
+
 def rediger(p, question: str, passages: list[dict[str, str]]) -> str | None:
     cle = p.llm_api_key.get_secret_value()
     if not cle or not passages:
         return None
+    question = anonymiser(question)  # seul le texte de la question part chez le fournisseur, sans nom ni numéro
     contenu = json.dumps({"question": question[:500], "extraits": [
         {"source": x["titre"], "theme": x["theme"], "texte": x.get("extrait", "")} for x in passages[:4]]}, ensure_ascii=False)
     options = {"model": p.llm_model, "temperature": 0.1, "max_tokens": 600,

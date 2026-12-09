@@ -5,6 +5,9 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app
 
+# ffmpeg : notes vocales du bot WhatsApp (OGG/Opus ↔ WAV), par tuyaux, rien sur le disque
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+
 COPY requirements-api.txt ./
 RUN pip install -r requirements-api.txt
 
@@ -12,7 +15,8 @@ COPY api ./api
 COPY ml/sorties ./ml/sorties
 
 # Utilisateur sans droits ; /app/voix/cache garde les voix déjà produites (les rejouer ne demande pas de synthèse)
-RUN useradd --create-home saltis && mkdir -p /app/voix/cache && chown -R saltis /app/voix
+# /app/whatsapp : journal du bot WhatsApp (questions sans numéro, statistiques hachées)
+RUN useradd --create-home saltis && mkdir -p /app/voix/cache /app/whatsapp && chown -R saltis /app/voix /app/whatsapp
 USER saltis
 
 EXPOSE 8080

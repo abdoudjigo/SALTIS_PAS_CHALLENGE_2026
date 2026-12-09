@@ -75,6 +75,20 @@ class Parametres(BaseSettings):
     smtp_user: str = ""
     smtp_password: SecretStr = SecretStr("")
     avis_destinataire: str = ""
+    # Bot WhatsApp (API WhatsApp Cloud de Meta, en direct : docs/technique/bot-whatsapp.md). Il est actif seulement si les
+    # quatre premières valeurs sont remplies ; sinon la route du webhook répond 404.
+    whatsapp_verify_token: SecretStr = SecretStr("")    # choisi par l'équipe, recopié dans la console Meta (vérification)
+    whatsapp_app_secret: SecretStr = SecretStr("")      # « App secret » de l'application Meta : signature des messages reçus
+    whatsapp_access_token: SecretStr = SecretStr("")    # jeton d'accès permanent (utilisateur système Meta Business)
+    whatsapp_phone_number_id: str = ""                  # identifiant du numéro dédié (pas le numéro lui-même)
+    whatsapp_graph_url: str = "https://graph.facebook.com/v21.0"
+    # Sel du hachage des numéros (statistiques, mémoire de conversation) : sans lui, un numéro haché se retrouve en
+    # essayant tous les numéros. Vide = le secret de l'application sert de sel.
+    whatsapp_sel: SecretStr = SecretStr("")
+    # Journal des questions sans réponse (sans numéro) et statistiques (numéro haché), relus chaque semaine par l'équipe
+    whatsapp_journal_dossier: str = "whatsapp"
+    whatsapp_conservation_jours: int = Field(90, ge=1, description="Durée de conservation du journal et des statistiques")
+    limite_whatsapp_par_minute: int = Field(12, ge=0, description="Messages traités par numéro et par minute")
     voix_cache_max_fichiers: int = Field(400, ge=0, description="Voix gardées sur disque (au-delà, la voix n'est plus enregistrée)")
 
 

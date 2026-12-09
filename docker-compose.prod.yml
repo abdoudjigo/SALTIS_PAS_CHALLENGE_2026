@@ -63,8 +63,10 @@ services:
       API_ADMIN_TOKEN: ${API_ADMIN_TOKEN:?API_ADMIN_TOKEN manquant dans .env - générer avec openssl rand -hex 24}
       # Voix wolof : produite par le service « voix » ci-dessous, plus par l'API (audit, constat ARC-02)
       VOIX_SERVICE_URL: http://voix:8090
+      WHATSAPP_JOURNAL_DOSSIER: /app/whatsapp
     volumes:
       - voix-cache:/app/voix/cache
+      - whatsapp-journal:/app/whatsapp
     networks: [public, prive, voix]
     depends_on:
       redis: { condition: service_healthy }
@@ -177,5 +179,6 @@ volumes:
   caddy-config:
   api-donnees:   # modèles de la voix wolof (monté dans le service « voix »)
   voix-cache:
+  whatsapp-journal:   # journal du bot WhatsApp (sans numéro de téléphone), conservé 90 jours
   redis-donnees:
   umami-db:
