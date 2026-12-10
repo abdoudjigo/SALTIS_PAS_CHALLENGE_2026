@@ -114,15 +114,16 @@ export default function Surface({ cadre, publier }: PropsMode) {
 
   const titre = !ligne ? departement?.departement ?? '' : engrais.length
     ? `Pour ${ha} ha ${de}${nomCulture} : ${nombreSacs(nbSacs)} d’engrais`
-    : `Pour ${ha} ha ${de}${nomCulture} : doses d’engrais à saisir`
+    : `Pour ${ha} ha ${de}${nomCulture} : quantité d’engrais pas encore connue`
   const avant = fenetre ? ` avant le ${debutDecade(fenetre.debut)}` : ''
   const achats = [engrais.length ? `${nombreSacs(nbSacs)} d’engrais` : null, semences ? `${nombre(semences.kgHa! * surface)} kg de semences` : null].filter(Boolean)
   const actions: Action[] = [
     ...(achats.length ? [{ texte: `Achetez ${achats.join(' et ')}${avant}.`, vers: fenetre ? undefined : { mode: 'semis', libelle: 'Quand semer ?' } }] : []),
+    ...(!engrais.length ? [{ texte: 'Demandez la quantité d’engrais à votre conseiller agricole, puis notez-la dans le détail pour calculer vos sacs.' }] : []),
     ...(aConfirmer ? [{ texte: 'Demandez la bonne quantité à votre conseiller agricole : ces chiffres sont à confirmer.' }] : []),
   ]
   const resume = !departement ? 'Choisissez un département' : !ligne ? departement.departement
-    : engrais.length ? `${ha} ha ${de}${nomCulture} : ${nombreSacs(nbSacs)} d’engrais` : `${ha} ha ${de}${nomCulture} : doses à saisir`
+    : engrais.length ? `${ha} ha ${de}${nomCulture} : ${nombreSacs(nbSacs)} d’engrais` : `${ha} ha ${de}${nomCulture} : engrais à demander au conseiller`
 
   // La réponse en 1 à 3 lignes : les sacs de chaque engrais, les semences ; « à confirmer » si la dose n'est pas validée
   // État d'une dose : validée (ok), de référence non validée (attention, « à confirmer »), tapée par l'agriculteur (info)
@@ -134,7 +135,7 @@ export default function Surface({ cadre, publier }: PropsMode) {
   const etatsEngrais = engrais.map(etatDose)
   const etatEngrais: LigneCheck['etat'] = etatsEngrais.includes('attention') ? 'attention' : etatsEngrais.includes('info') ? 'info' : 'ok'
   const lignesFiche: LigneCheck[] = !departement ? [CHOISIR] : !ligne ? [] : [
-    ...(!engrais.length ? [{ etat: 'info' as const, texte: 'Engrais : quantité **à saisir**' }]
+    ...(!engrais.length ? [{ etat: 'info' as const, texte: 'Engrais : quantité **pas encore connue** ici. Demandez-la à votre conseiller agricole, ou notez-la dans le détail' }]
       : lignesEngrais.length + ligneSemences.length > 3 ? [{ etat: etatEngrais, texte: `Engrais : **${nombreSacs(nbSacs)}** de 50 kg${etatEngrais === 'attention' ? ', à confirmer' : etatEngrais === 'info' ? ', votre dose' : ''}` }]
         : lignesEngrais),
     ...ligneSemences,
@@ -213,7 +214,7 @@ export default function Surface({ cadre, publier }: PropsMode) {
                 <li key={i.colonne} className="grid min-h-11 grid-cols-[1fr_auto] items-center gap-3">
                   <label htmlFor={`dose-${i.colonne}`} className="text-sm text-white/75">{i.nom}
                     {i.reference !== null && <span className="block text-2xs text-white/60">{nombre(i.reference, { decimales: 1 })} kg pour 1 ha{i.statut && Math.round(i.reference) > 0 && <> · <span className="text-soleil-500">{i.statut}</span></>}</span>}
-                    {i.reference === null && <span className="block text-2xs text-soleil-500">{i.horsSujet ? 'riz pluvial : dose à saisir' : 'dose à saisir'}</span>}
+                    {i.reference === null && <span className="block text-2xs text-soleil-500">{i.horsSujet ? 'riz pluvial : quantité pas encore connue' : 'quantité pas encore connue : notez la vôtre'}</span>}
                   </label>
                   <span className="flex items-center gap-2">
                     {i.reference === null && <span className="block w-32"><input id={`dose-${i.colonne}`} className="champ-scene tabular-nums" inputMode="decimal" placeholder="kg pour 1 ha" aria-label={`${i.nom} : dose en kg pour 1 ha`} value={i.texte} onChange={(e) => setDosesSaisies((v) => ({ ...v, [i.cle]: e.target.value }))}

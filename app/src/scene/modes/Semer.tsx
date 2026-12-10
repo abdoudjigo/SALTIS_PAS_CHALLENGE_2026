@@ -286,7 +286,7 @@ export default function Semer({ cadre, publier }: PropsMode) {
           <MethodeModele cibles={[{ modele: 'M3', moment: 'FIN_MAI', volet: 'rendement' }]} avertissements={rendements?.avertissements}>
             <p>« 4 années sur 5 » arrondit la part des années (1991-2020) où la pluie dure jusqu’à la récolte ; le pourcentage exact est dans le détail. Comparez les variétés sur cette part, pas sur le niveau.</p>
             <p>Niveaux indicatifs, à valider avec les conseillers agricoles. Le mil apparaît « déconseillé » dans le nord alors qu’on l’y cultive : ce calcul est en cours de correction.</p>
-            <p>Saison courte ou longue, contre-saison : carte des opportunités (seuil de 110 jours, à valider avec l'ANCAR).</p>
+            <p>Saison courte ou longue, culture en saison sèche : carte des opportunités (seuil de 110 jours, à valider avec l'ANCAR).</p>
             <p>Récolte attendue : fourchette de la récolte par hectare, 8 chances sur 10, vue fin mai. Sauf mention « prévision de l'année », c'est la récolte habituelle du département, pas une prévision. Disponible pour l'arachide, le mil, le sorgho, le niébé et le maïs.</p>
           </MethodeModele>
         </>

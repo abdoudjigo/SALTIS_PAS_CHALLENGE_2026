@@ -70,10 +70,10 @@ const F = {
   campagne: { id: 'campagne', titre: 'Où agir en priorité', question: questionOng('campagne'), phrase: 'Cadre harmonisé, alerte récolte, saison, vulnérabilité : où regarder d’abord.', icone: ClipboardList, composant: Campagne },
   semer: { id: 'semer', titre: 'Quelle culture', question: questionDe('semer'), phrase: 'Les cultures adaptées à son département, leurs cycles et la récolte attendue.', icone: Sprout, composant: Semer },
   surface: { id: 'surface', titre: 'Mes besoins', question: questionDe('surface'), phrase: 'Sa culture, sa surface, son année : ce qu’il faut, et ce qu’on peut en attendre.', icone: Scale, composant: Surface },
-  contreSaison: { id: 'contreSaison', titre: 'Contre-saison', question: questionDe('contreSaison'), phrase: 'L’eau disponible en saison sèche près de vos terres, et ce qu’elle permet.', icone: Droplets, composant: ContreSaison },
+  contreSaison: { id: 'contreSaison', titre: 'Saison sèche', question: questionDe('contreSaison'), phrase: 'L’eau disponible en saison sèche près de vos terres, et ce qu’elle permet.', icone: Droplets, composant: ContreSaison },
   besoins: { id: 'besoins', titre: 'Besoins et budget', question: questionOng('besoins'), phrase: 'Semences et engrais nécessaires, en sacs, en tonnes et en francs CFA.', icone: BarChart3, composant: BesoinsPays },
   repartir: { id: 'repartir', titre: 'Répartir et livrer', question: questionOng('repartir'), phrase: 'Trois scénarios de répartition du stock, et la date limite de livraison.', icone: Truck, composant: Repartir },
-  potentiel: { id: 'potentiel', titre: 'Fort potentiel', question: questionOng('potentiel'), phrase: 'Contre-saison et gain de rendement : des repérages indicatifs.', icone: Sparkles, composant: Potentiel },
+  potentiel: { id: 'potentiel', titre: 'Fort potentiel', question: questionOng('potentiel'), phrase: 'Culture en saison sèche et récolte en plus possible : des repérages indicatifs.', icone: Sparkles, composant: Potentiel },
   exporter: { id: 'exporter', titre: 'Exporter le dossier', question: questionOng('exporter'), phrase: 'Le dossier de la campagne, à partager.', icone: FileDown, composant: Exporter },
 } satisfies Record<string, Fonctionnalite>
 
@@ -237,6 +237,8 @@ export default function Scene() {
     setEcranSortie(idMode)
     if (s.etape) registre.etapes[idMode as ModeOng] = s.etape
   }, [idMode])
+  // Tant que l'étape ouverte n'a pas publié sa sortie, on n'affiche pas le résumé ni la légende de la précédente
+  const aJour = ecranSortie === actif.id || ecranSortie === idMode
   // Les autres fonctionnalités du profil se téléchargent pendant que la première s'affiche
   useEffect(() => {
     const minuteur = window.setTimeout(() => liste.forEach((f) => void chargeurs.get(f.composant)?.()), 1200)
@@ -350,7 +352,7 @@ export default function Scene() {
 
       {/* La fonctionnalité s'ouvre dans une fenêtre flottante (pop-up), un tiroir sur téléphone */}
       {cadre && (
-        <Fenetre cle={actif.id} titre={actif.titre} icone={actif.icone} resume={sortie.resume} aEcouter={sortie.aEcouter} aEcouterWo={sortie.aEcouterWo} ecouteEnTete={false} large={large} hauteurEcran={ecran.h} cran={cran} onCran={setCran} legende={sansCarte ? undefined : sortie.legende}>
+        <Fenetre cle={actif.id} titre={actif.titre} icone={actif.icone} resume={aJour ? sortie.resume : undefined} aEcouter={aJour ? sortie.aEcouter : undefined} aEcouterWo={aJour ? sortie.aEcouterWo : undefined} ecouteEnTete={false} large={large} hauteurEcran={ecran.h} cran={cran} onCran={setCran} legende={sansCarte || !aJour ? undefined : sortie.legende}>
           <EtatReseau />
           {contenu}
           <VersionDonnees />
