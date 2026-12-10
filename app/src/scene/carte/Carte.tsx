@@ -127,7 +127,14 @@ function ligne(de: LonLat, vers: LonLat, pas = 48) {
 function elementRepere(r: Repere) {
   const el = document.createElement('div')
   el.className = `repere repere-${r.genre}`
-  el.innerHTML = `<span class="repere-onde"></span><span class="repere-point"></span>${r.libelle ? `<span class="repere-nom">${r.libelle}</span>` : ''}`
+  // Le libellé vient des données : posé en texte (textContent), jamais interprété comme du HTML
+  el.innerHTML = '<span class="repere-onde"></span><span class="repere-point"></span>'
+  if (r.libelle) {
+    const nom = document.createElement('span')
+    nom.className = 'repere-nom'
+    nom.textContent = r.libelle
+    el.appendChild(nom)
+  }
   return el
 }
 

@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from ..erreurs import ErreurApi, reponses_erreurs
 from ..securite import adresse_client, limiter, lire_corps
 from ..voix import asr_local, redaction, tts_fr, tts_local
-from ..voix.comprendre import comprendre
+from ..voix.comprendre import Intention, comprendre
 from ..voix.espace import EspaceVoix, VoixIndisponible
 from ..voix.repondre import Lecteur, repondre
 
@@ -68,7 +68,10 @@ class ReponseVoix(BaseModel):
 
 
 def _espace(request: Request) -> EspaceVoix:
-    app = request.app
+    return espace_voix(request.app)
+
+
+def espace_voix(app) -> EspaceVoix:
     if not hasattr(app.state, "espace_voix"):
         p = app.state.parametres
         app.state.espace_voix = EspaceVoix(p.voix_space, p.hf_token.get_secret_value())
@@ -81,16 +84,22 @@ def _exiger_questions(request: Request) -> None:
 
 
 async def _repondre(request: Request, texte: str, code_departement: str | None, annee: int | None) -> dict[str, Any]:
-    cache = request.app.state.cache
-    version, index = await cache.etat_actif()
+    _, index = await request.app.state.cache.etat_actif()
     intention = comprendre(texte, index.departements)
     intention.code_departement = intention.code_departement or (code_departement if code_departement in index.departements else None)
     intention.annee = intention.annee or annee
-    p = request.app.state.parametres
+    return await repondre_intention(request.app, adresse_client(request), intention)
+
+
+async def repondre_intention(app, cle_debit: str, intention: Intention) -> dict[str, Any]:
+    """Réponse chiffrée du cache à une intention déjà comprise (site : `cle_debit` = adresse IP ; WhatsApp : numéro haché)."""
+    cache = app.state.cache
+    version, index = await cache.etat_actif()
+    p = app.state.parametres
 
     async def rediger(question: str, passages: list[dict[str, str]]) -> str | None:
         # Sans clé, ou au-delà du débit « llm » (partagé avec les PDF) : None, le passage est cité tel quel
-        if not p.llm_api_key.get_secret_value() or request.app.state.limites["llm"].attente(adresse_client(request)):
+        if not p.llm_api_key.get_secret_value() or app.state.limites["llm"].attente(cle_debit):
             return None
         return await asyncio.to_thread(redaction.rediger, p, question, passages)
 
@@ -109,10 +118,10 @@ async def question_texte(request: Request, q: QuestionTexte):
 _transcriptions = asyncio.Semaphore(1)  # une à la fois : le processeur du serveur n'en tient pas plus
 
 
-async def _transcrire(request: Request, espace: EspaceVoix, audio: bytes, suffixe: str) -> str:
+async def transcrire(app, espace: EspaceVoix, audio: bytes, suffixe: str) -> str:
     """Wolof parlé → texte : par le Space s'il est configuré, sinon par le service « voix » (prod), sinon par l'API
-    elle-même (asr_local, développement)."""
-    p = request.app.state.parametres
+    elle-même (asr_local, développement). Lève ErreurApi (422 audio illisible, 503 indisponible ou occupée)."""
+    p = app.state.parametres
     if p.voix_space:
         try:
             return await asyncio.to_thread(espace.transcrire, audio, suffixe)
@@ -175,7 +184,7 @@ async def question_audio(
     suffixe = {"audio/wav": ".wav", "audio/x-wav": ".wav", "audio/ogg": ".ogg", "audio/mpeg": ".mp3", "audio/mp4": ".m4a"}.get(
         request.headers.get("content-type", "").split(";")[0], ".webm")
     espace = _espace(request)
-    transcription = await _transcrire(request, espace, audio, suffixe)
+    transcription = await transcrire(request.app, espace, audio, suffixe)
     if not transcription:
         raise ErreurApi(422, "rien_entendu", "Je n'ai rien entendu. Rapprochez-vous du micro et réessayez.")
     reponse = await _repondre(request, transcription, code_departement, annee)
@@ -235,14 +244,32 @@ def _par_service(url: str, delai_s: float):
 @voix.post("/parler", response_model=AudioWolof, responses=reponses_erreurs(429, 503), summary="Dire un texte wolof (mascotte « WLF »)")
 async def parler_wolof(request: Request, t: TexteWolof):
     """Le front envoie le texte wolof de la fonctionnalité affichée ; le Space « voix wolof » (Adia TTS) le dit."""
-    espace = _espace(request)
     # Une voix déjà produite est gardée sur disque : la rejouer est instantané, même après un redémarrage
-    fichier = CACHE_VOIX / f"{hashlib.sha256(t.texte.encode()).hexdigest()[:32]}.b64"
+    fichier = fichier_voix(t.texte)
     if fichier.exists():
         fichier.touch()  # récemment utilisée : gardée en priorité
         return {"audio_wo_base64": fichier.read_text()}
     limiter(request, "voix_synthese")  # seules les voix à produire comptent : rejouer une voix gardée est gratuit
-    p = request.app.state.parametres
+    return {"audio_wo_base64": await produire_voix_wolof(request.app, t.texte, fichier)}
+
+
+def fichier_voix(texte: str) -> Path:
+    return CACHE_VOIX / f"{hashlib.sha256(texte.encode()).hexdigest()[:32]}.b64"
+
+
+async def voix_wolof(app, texte: str) -> str:
+    """Voix wolof (base64) d'un texte : rejouée depuis le disque si déjà produite, sinon produite. Lève ErreurApi 503."""
+    fichier = fichier_voix(texte)
+    if fichier.exists():
+        fichier.touch()
+        return fichier.read_text()
+    return await produire_voix_wolof(app, texte, fichier)
+
+
+async def produire_voix_wolof(app, texte: str, fichier: Path) -> str:
+    p = app.state.parametres
+    espace = espace_voix(app)
+    t = TexteWolof(texte=texte)
     if p.voix_space:  # Space Hugging Face (Adia TTS sur carte graphique) : la voix la plus claire et la plus rapide
         try:
             espace._connecter()
@@ -264,10 +291,10 @@ async def parler_wolof(request: Request, t: TexteWolof):
         raise ErreurApi(503, "voix_indisponible", "La voix wolof n'est pas installée sur ce serveur. Le texte wolof reste lisible.",
                         "Installer requirements-voix.txt (voir voix/README.md).")
     if audio:  # tri des fichiers gardés et écriture : hors de la boucle de l'API
-        await asyncio.to_thread(_garder, fichier, audio, request.app.state.parametres.voix_cache_max_fichiers)
+        await asyncio.to_thread(_garder, fichier, audio, p.voix_cache_max_fichiers)
     if not audio:
         raise ErreurApi(503, "voix_indisponible", "La voix wolof n'a pas pu être produite. Réessayez dans un instant.")
-    return {"audio_wo_base64": audio}
+    return audio
 
 
 # ---- Voix française des guides (Piper) -------------------------------------------------------------------------
@@ -301,12 +328,26 @@ def _francais_par_service(url: str, delai_s: float):
           summary="Dire une phrase en français (guides vocaux, Piper)")
 async def parler_francais(request: Request, texte: Annotated[str, Query(min_length=1, max_length=TEXTE_FR_MAX)]):
     """Une phrase française dite par Piper (modèle neuronal, serveur), en WAV. 503 : le front lit avec la voix du navigateur."""
-    fichier = CACHE_VOIX / f"fr-{tts_fr.MODELE}-{hashlib.sha256(texte.encode()).hexdigest()[:32]}.wav"
+    fichier = _fichier_fr(texte)
     if fichier.exists():
         fichier.touch()
         return Response(fichier.read_bytes(), media_type="audio/wav", headers=ENTETES_FR)
     limiter(request, "voix_francais")
-    p = request.app.state.parametres
+    return Response(await voix_francais(request.app, texte), media_type="audio/wav", headers=ENTETES_FR)
+
+
+def _fichier_fr(texte: str) -> Path:
+    return CACHE_VOIX / f"fr-{tts_fr.MODELE}-{hashlib.sha256(texte.encode()).hexdigest()[:32]}.wav"
+
+
+async def voix_francais(app, texte: str) -> bytes:
+    """Voix française (WAV) d'un texte : rejouée depuis le disque si déjà produite, sinon produite par Piper.
+    Utilisable hors d'une requête HTTP (bot WhatsApp). Lève ErreurApi 503."""
+    fichier = _fichier_fr(texte)
+    if fichier.exists():
+        fichier.touch()
+        return fichier.read_bytes()
+    p = app.state.parametres
     if p.voix_service_url:  # production : service « voix », conteneur à part
         produire = _francais_par_service(p.voix_service_url, min(p.voix_service_delai_s, 15))
     elif tts_fr.disponible():  # développement : Piper dans l'API
@@ -319,4 +360,4 @@ async def parler_francais(request: Request, texte: Annotated[str, Query(min_leng
         raise ErreurApi(503, "voix_indisponible", "La voix française n'a pas pu être produite.")
     if p.voix_cache_max_fichiers > 0:
         await asyncio.to_thread(_garder_fr, fichier, audio, p.voix_cache_max_fichiers)
-    return Response(audio, media_type="audio/wav", headers=ENTETES_FR)
+    return audio

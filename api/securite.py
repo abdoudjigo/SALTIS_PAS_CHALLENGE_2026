@@ -68,6 +68,7 @@ def creer_limites(p) -> dict[str, LimiteDebit]:
         "llm": LimiteDebit(p.limite_llm_par_minute),
         "admin": LimiteDebit(p.limite_admin_par_minute),
         "avis": LimiteDebit(5, 600),  # avis ONG : 5 envois par adresse et par 10 minutes
+        "whatsapp": LimiteDebit(p.limite_whatsapp_par_minute),  # par numéro haché, pas par adresse (Meta appelle seul)
     }
 
 

@@ -91,7 +91,7 @@ function Points({ points, teinte }: { points: [LucideIcon, string][]; teinte: st
 
 function Recit({ id, cote, surtitre, titre, children }: { id: Etape; cote: 'gauche' | 'droite'; surtitre: string; titre: string; children: ReactNode }) {
   return (
-    <section id={id} data-chapitre className="pointer-events-none relative flex min-h-[120svh] scroll-mt-0 items-end px-4 pb-[12svh] sm:px-8 lg:items-center lg:px-[6vw] lg:pb-0">
+    <section id={id} data-chapitre className="pointer-events-none relative flex min-h-svh snap-start snap-always scroll-mt-0 items-end px-4 pb-[12svh] sm:px-8 lg:items-center lg:px-[6vw] lg:pb-0">
       <div className={clsx('fiche reveler pointer-events-auto w-full max-w-[27rem] rounded-3xl p-5 sm:p-8', cote === 'droite' && 'lg:ml-auto')}>
         <p className="text-2xs font-medium tracking-etiquette text-encre-douce uppercase">{surtitre}</p>
         <h2 className="mt-2 font-titre text-[1.65rem] leading-tight font-semibold text-encre sm:text-titre-recit">{titre}</h2>
@@ -253,7 +253,7 @@ export default function Landing() {
       {/* La page laisse passer la souris jusqu'à la carte ; seuls les blocs de contenu la captent */}
       <main className="pointer-events-none relative">
         {/* --- Hero : du globe aux 6 zones agroécologiques ------------------------------------ */}
-        <section id="zones" data-chapitre className="pointer-events-none relative flex min-h-svh flex-col justify-end px-4 pt-[44svh] pb-6 sm:px-8 sm:pt-28 lg:justify-start lg:px-[6vw] lg:pt-32 lg:pb-[clamp(10rem,24svh,14rem)]">
+        <section id="zones" data-chapitre className="pointer-events-none relative flex min-h-svh snap-start snap-always flex-col justify-end px-4 pt-[44svh] pb-6 sm:px-8 sm:pt-28 lg:justify-start lg:px-[6vw] lg:pt-32 lg:pb-[clamp(10rem,24svh,14rem)]">
           <div className="voile-clair absolute inset-0" aria-hidden />
           <div className="aurore absolute inset-0" aria-hidden />
           {/* Téléphone : la carte occupe le haut de l'écran, le texte se lit en dessous sur un fond clair (jamais sur les couleurs) */}
@@ -416,7 +416,7 @@ export default function Landing() {
         </Recit>
 
         {/* --- Les deux portes ---------------------------------------------------------------- */}
-        <section id="entrer" data-chapitre className="fond-ciel pointer-events-auto relative px-4 pt-24 pb-36 sm:px-8 lg:px-[6vw] lg:pt-36 lg:pb-48">
+        <section id="entrer" data-chapitre className="fond-ciel pointer-events-auto relative snap-start px-4 pt-24 pb-36 sm:px-8 lg:px-[6vw] lg:pt-36 lg:pb-48">
           <div className="mx-auto max-w-5xl">
             <p className="reveler text-2xs font-medium tracking-etiquette text-encre-douce uppercase">Deux portes d'entrée</p>
             <h2 className="reveler mt-3 max-w-2xl font-titre text-titre-section font-semibold text-balance" style={delai(0.05)}>
