@@ -11,17 +11,25 @@ import { registerSW } from 'virtual:pwa-register'
 
 // Mise à jour automatique : à chaque déploiement, le service worker installe la nouvelle version, prend la main et
 // recharge la page (plus besoin de Ctrl+Maj+R). Un onglet resté ouvert vérifie toutes les 30 min et au retour.
-registerSW({
-  immediate: true,
-  onRegisteredSW(_url, enregistrement) {
-    if (!enregistrement) return
-    const verifier = () => {
-      if (navigator.onLine) void enregistrement.update().catch(() => undefined)
-    }
-    window.setInterval(verifier, 30 * 60 * 1000)
-    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && verifier())
-  },
-})
+// L'enregistrement attend que la page soit chargée puis un moment calme : à la première visite, le service worker
+// télécharge tout le cache hors ligne (~700 Ko compressés), qui sinon se disputait la connexion avec la page.
+function enregistrerServiceWorker() {
+  registerSW({
+    immediate: true,
+    onRegisteredSW(_url, enregistrement) {
+      if (!enregistrement) return
+      const verifier = () => {
+        if (navigator.onLine) void enregistrement.update().catch(() => undefined)
+      }
+      window.setInterval(verifier, 30 * 60 * 1000)
+      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && verifier())
+    },
+  })
+}
+// Safari n'a pas requestIdleCallback : simple délai
+const auCalme = (f: () => void) => (typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(f, { timeout: 5000 }) : setTimeout(f, 2000))
+if (document.readyState === 'complete') auCalme(enregistrerServiceWorker)
+else window.addEventListener('load', () => auCalme(enregistrerServiceWorker), { once: true })
 
 const queryClient = new QueryClient({
   defaultOptions: {
