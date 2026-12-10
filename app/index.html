@@ -22,9 +22,11 @@
     <link rel="preconnect" href="https://api.mapbox.com" crossorigin />
     <link rel="dns-prefetch" href="https://api.mapbox.com" />
     <link rel="dns-prefetch" href="https://events.mapbox.com" />
-    <!-- Contours des 6 zones et des 45 départements : demandés tout de suite, repris par le fetch de l'application -->
-    <link rel="preload" href="/geo/zones_agroecologiques.geojson" as="fetch" crossorigin="anonymous" fetchpriority="high" />
-    <link rel="preload" href="/geo/departements.geojson" as="fetch" crossorigin="anonymous" />
+    <!-- Contours des 6 zones et des 45 départements : demandés tout de suite, repris par le fetch de l'application.
+         Priorité basse : la carte attend de toute façon Mapbox (~525 Ko) ; ils ne passent pas devant le JavaScript, le
+         CSS et les polices dont dépend le premier affichage. Retirés des autres pages au build (vite.config.ts) -->
+    <link rel="preload" href="/geo/zones_agroecologiques.geojson" as="fetch" crossorigin="anonymous" fetchpriority="low" />
+    <link rel="preload" href="/geo/departements.geojson" as="fetch" crossorigin="anonymous" fetchpriority="low" />
     <title>Assaman & Suuf · Pluie, cultures et intrants au Sénégal</title>
   </head>
   <body>

@@ -42,3 +42,25 @@ def client_vide():
     s = service_test()
     with TestClient(creer_app(s.p, s)) as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+def voix_simulee(monkeypatch):
+    """Bot WhatsApp : la réponse vocale (par défaut) ne lance jamais la vraie synthèse pendant les tests."""
+    import base64
+
+    from api.whatsapp import bot as module_bot
+
+    dites: list[tuple[str, str]] = []
+
+    async def voix_wolof(app, texte):
+        dites.append(("wo", texte))
+        return base64.b64encode(b"wav-wo").decode()
+
+    async def voix_francais(app, texte):
+        dites.append(("fr", texte))
+        return b"wav-fr"
+
+    monkeypatch.setattr(module_bot, "voix_wolof", voix_wolof)
+    monkeypatch.setattr(module_bot, "voix_francais", voix_francais)
+    return dites

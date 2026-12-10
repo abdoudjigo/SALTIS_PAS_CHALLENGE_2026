@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ArrowDown, ArrowRight, CalendarDays, CloudRain, CloudSun, Layers, ShieldAlert, Sprout, Truck, Wheat, X, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, CloudRain, CloudSun, Layers, MessageCircle, ShieldAlert, Sprout, Truck, Wheat, X, type LucideIcon } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { useCarte, useReferentiels, useTerritoires, useVulnerabilite } from '../hooks/donnees'
@@ -15,6 +15,7 @@ import { useContours, useContoursZones } from '../scene/carte/fonds'
 import { cleZone, SENEGAL, ZONES } from '../scene/carte/geo'
 import type { NiveauAdequation } from '../types/marts'
 import { useModeRendu } from '../lib/modeRendu'
+import { lienWhatsapp } from '../lib/whatsapp'
 
 const Carte = lazy(() => import('../scene/carte/Carte'))
 
@@ -91,7 +92,7 @@ function Points({ points, teinte }: { points: [LucideIcon, string][]; teinte: st
 
 function Recit({ id, cote, surtitre, titre, children }: { id: Etape; cote: 'gauche' | 'droite'; surtitre: string; titre: string; children: ReactNode }) {
   return (
-    <section id={id} data-chapitre className="pointer-events-none relative flex min-h-[120svh] scroll-mt-0 items-end px-4 pb-[12svh] sm:px-8 lg:items-center lg:px-[6vw] lg:pb-0">
+    <section id={id} data-chapitre className="pointer-events-none relative flex min-h-svh snap-start snap-always scroll-mt-0 items-end px-4 pb-[12svh] sm:px-8 lg:items-center lg:px-[6vw] lg:pb-0">
       <div className={clsx('fiche reveler pointer-events-auto w-full max-w-[27rem] rounded-3xl p-5 sm:p-8', cote === 'droite' && 'lg:ml-auto')}>
         <p className="text-2xs font-medium tracking-etiquette text-encre-douce uppercase">{surtitre}</p>
         <h2 className="mt-2 font-titre text-[1.65rem] leading-tight font-semibold text-encre sm:text-titre-recit">{titre}</h2>
@@ -120,8 +121,9 @@ export default function Landing() {
   const { data: saison } = useCarte(campagne)
   const { data: vulnerabilite } = useVulnerabilite()
   const { data: territoires } = useTerritoires()
-  const { data: contours } = useContours()
-  const { data: contoursZones } = useContoursZones()
+  // Contours (~80 Ko compressés) : seulement pour le globe ; sans lui (connexion lente…), rien à télécharger
+  const { data: contours } = useContours(mode.globe)
+  const { data: contoursZones } = useContoursZones(mode.globe)
 
   const [etape, setEtape] = useState<Etape>('zones')
   const [arrive, setArrive] = useState(false)
@@ -253,7 +255,7 @@ export default function Landing() {
       {/* La page laisse passer la souris jusqu'à la carte ; seuls les blocs de contenu la captent */}
       <main className="pointer-events-none relative">
         {/* --- Hero : du globe aux 6 zones agroécologiques ------------------------------------ */}
-        <section id="zones" data-chapitre className="pointer-events-none relative flex min-h-svh flex-col justify-end px-4 pt-[44svh] pb-6 sm:px-8 sm:pt-28 lg:justify-start lg:px-[6vw] lg:pt-32 lg:pb-[clamp(10rem,24svh,14rem)]">
+        <section id="zones" data-chapitre className="pointer-events-none relative flex min-h-svh snap-start snap-always flex-col justify-end px-4 pt-[44svh] pb-6 sm:px-8 sm:pt-28 lg:justify-start lg:px-[6vw] lg:pt-32 lg:pb-[clamp(10rem,24svh,14rem)]">
           <div className="voile-clair absolute inset-0" aria-hidden />
           <div className="aurore absolute inset-0" aria-hidden />
           {/* Téléphone : la carte occupe le haut de l'écran, le texte se lit en dessous sur un fond clair (jamais sur les couleurs) */}
@@ -281,10 +283,17 @@ export default function Landing() {
                 La pluie, le sol et les cultures des 45 départements du Sénégal, réunis sur une seule carte pour savoir quoi semer et où porter les intrants.
               </p>
               <div className="vitrine-entree mt-1 flex flex-wrap items-center gap-3 sm:mt-7" style={delai(0.4)}>
-                {/* Un seul appel à l'action ; le récit reste accessible par un simple lien */}
+                {/* L'appel à l'action « Entrer », puis WhatsApp pour l'agriculteur (sans application) ; le récit reste un simple lien */}
                 <button type="button" onClick={() => setPortes(true)} className="bouton-action group min-h-12 pr-5 pl-6 text-md">
                   Entrer dans la carte <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" aria-hidden />
                 </button>
+                {lienWhatsapp() && (
+                  <a href={lienWhatsapp()} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full border border-[#25D366]/60 bg-white pr-5 pl-4 text-md font-semibold whitespace-nowrap text-[#128C7E] shadow-[0_10px_24px_-16px_rgb(18_57_31/0.5)] transition hover:bg-[#25D366]/10 active:scale-[0.98]">
+                    <MessageCircle className="size-5" aria-hidden />Sur WhatsApp
+                    <span className="sr-only">: posez vos questions par écrit ou en vocal (nouvel onglet)</span>
+                  </a>
+                )}
                 <a href="#ciel" className="inline-flex min-h-12 items-center gap-2 px-2 text-md font-medium text-encre-douce underline-offset-4 transition hover:text-encre hover:underline">
                   Voir le récit <ArrowDown className="size-4" aria-hidden />
                 </a>
@@ -416,13 +425,31 @@ export default function Landing() {
         </Recit>
 
         {/* --- Les deux portes ---------------------------------------------------------------- */}
-        <section id="entrer" data-chapitre className="fond-ciel pointer-events-auto relative px-4 pt-24 pb-36 sm:px-8 lg:px-[6vw] lg:pt-36 lg:pb-48">
+        <section id="entrer" data-chapitre className="fond-ciel pointer-events-auto relative snap-start px-4 pt-24 pb-36 sm:px-8 lg:px-[6vw] lg:pt-36 lg:pb-48">
           <div className="mx-auto max-w-5xl">
             <p className="reveler text-2xs font-medium tracking-etiquette text-encre-douce uppercase">Deux portes d'entrée</p>
             <h2 className="reveler mt-3 max-w-2xl font-titre text-titre-section font-semibold text-balance" style={delai(0.05)}>
               La même carte, lue à votre échelle.
             </h2>
             <div className="reveler mt-12" style={delai(0.12)}><Portes /></div>
+            {lienWhatsapp() && (
+              <a href={lienWhatsapp()} target="_blank" rel="noopener noreferrer"
+                className="reveler group mt-5 flex flex-col gap-4 rounded-3xl border border-[#25D366]/35 bg-white p-6 sm:flex-row sm:items-center sm:p-8" style={delai(0.16)}>
+                <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#25D366]/15 text-[#128C7E]">
+                  <MessageCircle className="size-6" aria-hidden />
+                </span>
+                <span className="flex-1">
+                  <span className="block font-titre text-2xl font-semibold text-encre">Agriculteur, sur WhatsApp</span>
+                  <span className="mt-1 block leading-relaxed text-encre-douce">
+                    Posez votre question par écrit ou en note vocale, en wolof ou en français. La réponse arrive en texte et en vocal, sans application à installer.
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#128C7E]">
+                  Ouvrir WhatsApp<ArrowUpRight className="size-4 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
+                  <span className="sr-only">(nouvel onglet)</span>
+                </span>
+              </a>
+            )}
 
             <Sources className="reveler mt-24" />
 

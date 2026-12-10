@@ -24,6 +24,9 @@ services:
         VITE_UMAMI_ID: ${UMAMI_WEBSITE_ID:-}
         # Adresse publique du site, pour les aperçus de partage (Open Graph)
         VITE_URL_SITE: https://${DOMAINE:?DOMAINE manquant dans .env}
+        # Bot WhatsApp de l'agriculteur : numéro en chiffres avec l'indicatif (vide = aucun bouton WhatsApp sur le site)
+        VITE_WHATSAPP_NUMERO: ${VITE_WHATSAPP_NUMERO:-}
+        VITE_WHATSAPP_MESSAGE: ${VITE_WHATSAPP_MESSAGE:-start}
     environment:
       # Obligatoire : sans nom de domaine, pas de certificat, donc pas de HTTPS (deploy/README.md)
       DOMAINE: ${DOMAINE:?DOMAINE manquant dans .env - un nom de domaine est obligatoire, le site est servi en HTTPS seulement}
@@ -63,8 +66,10 @@ services:
       API_ADMIN_TOKEN: ${API_ADMIN_TOKEN:?API_ADMIN_TOKEN manquant dans .env - générer avec openssl rand -hex 24}
       # Voix wolof : produite par le service « voix » ci-dessous, plus par l'API (audit, constat ARC-02)
       VOIX_SERVICE_URL: http://voix:8090
+      WHATSAPP_JOURNAL_DOSSIER: /app/whatsapp
     volumes:
       - voix-cache:/app/voix/cache
+      - whatsapp-journal:/app/whatsapp
     networks: [public, prive, voix]
     depends_on:
       redis: { condition: service_healthy }
@@ -177,5 +182,6 @@ volumes:
   caddy-config:
   api-donnees:   # modèles de la voix wolof (monté dans le service « voix »)
   voix-cache:
+  whatsapp-journal:   # journal du bot WhatsApp (sans numéro de téléphone), conservé 90 jours
   redis-donnees:
   umami-db:

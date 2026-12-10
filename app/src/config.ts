@@ -27,6 +27,10 @@ export const config = {
     { nom: 'X', url: env.VITE_LIEN_X || '' },
     { nom: 'YouTube', url: env.VITE_LIEN_YOUTUBE || '' },
   ],
+  /** Bot WhatsApp de l'agriculteur : numéro en chiffres avec l'indicatif (ex. 14155238886 pour le bac à sable Twilio).
+   *  Vide = aucun lien WhatsApp affiché. Le message prérempli ouvre la conversation (bac à sable : « join <code> »). */
+  whatsappNumero: (env.VITE_WHATSAPP_NUMERO || '').replace(/\D/g, ''),
+  whatsappMessage: env.VITE_WHATSAPP_MESSAGE || 'start',
   /** Campagne proposée par défaut dans AgroDistrib : dernière campagne avec des données */
   campagneParDefaut: 2026,
   /** Année de prévision ouverte par défaut sur la carte (jamais avant la première année à venir) */

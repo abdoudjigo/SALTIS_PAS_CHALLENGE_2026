@@ -29,6 +29,7 @@ import { BandeauAccueil } from '../scene/voix/BandeauAccueil'
 import { GuideOng, GuidesAgri } from '../scene/voix/GuideOng'
 import { codeCulture } from '../observatoire/outils'
 import { AssistantFlottant } from '../scene/voix/Assistant'
+import { lienWhatsapp } from '../lib/whatsapp'
 import type { ReponseAssistant } from '../types/assistant'
 
 // La carte (Mapbox, ~500 Ko compressés) se télécharge dès l'ouverture de la scène, en même temps que les
@@ -273,6 +274,8 @@ export default function Scene() {
 
   return (
     <div ref={racine} className="scene relative h-dvh overflow-hidden bg-encre-nuit text-white">
+      {/* Titre de la page pour les lecteurs d'écran (la carte n'a pas de titre visible) */}
+      <h1 className="sr-only">Carte Assaman & Suuf · {profil}</h1>
       {vue && cadre ? (
         <GardeCarte large={large} onEchec={signalerSansCarte}
           // « Ma parcelle » a sa propre liste (le département y suit la position du champ)
@@ -284,10 +287,19 @@ export default function Scene() {
         </Suspense>
         </GardeCarte>
       ) : (
-        <div className="grid h-full place-items-center px-6 text-center">
-          <p className={error ? 'text-soleil-500' : 'animate-pulse text-white/70'}>
-            {error ? `Les données ne répondent pas : ${error.message}` : 'La carte se prépare…'}
-          </p>
+        <div className="grid h-full place-items-center px-6 text-center" role={error ? 'alert' : 'status'}>
+          {error ? (
+            // Message clair et une action, plutôt que le détail technique de l'erreur (gardé dans la console)
+            <div className="max-w-sm">
+              <p className="text-soleil-500">Les données ne répondent pas pour le moment. Vérifiez votre connexion, puis réessayez.</p>
+              <button type="button" onClick={() => window.location.reload()}
+                className="mt-4 inline-flex min-h-11 items-center rounded-full bg-soleil-500 px-5 font-medium text-encre-nuit">
+                Réessayer
+              </button>
+            </div>
+          ) : (
+            <p className="animate-pulse text-white/70">La carte se prépare…</p>
+          )}
         </div>
       )}
       <Bulle ref={bulle} infobulle={sortie.infobulle} />
@@ -320,7 +332,8 @@ export default function Scene() {
       <BandeauAccueil profil={profilAccueil} resume={null}
         className="absolute inset-x-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+7.25rem)] z-40 md:inset-x-auto md:z-30 md:top-24 md:left-24 md:w-[min(32rem,calc(100vw-336px-10rem))]" />
 
-      <Dock fonctionnalites={liste} actif={actif.id} onChoisir={ouvrir} reponse={aJour ? sortie.resume : undefined}
+      <Dock fonctionnalites={liste} actif={actif.id} onChoisir={ouvrir} reponse={sortie.resume}
+        lienWhatsapp={profilAccueil === 'agriculteur' ? lienWhatsapp() : undefined}
         lienDonnees={profilAccueil !== 'organisation' ? undefined : `/observatoire?${new URLSearchParams({ zone: selection ?? 'SEN', ...(culture ? { culture: codeCulture(culture) } : {}) })}`}
         guide={profilAccueil === 'organisation' && large ? <GuideOng actif={actif.id} titre={actif.titre} resume={ecranSortie === actif.id ? sortie.aEcouter : undefined} /> : undefined}
         avantDock={profilAccueil === 'agriculteur' && large ? <GuidesAgri actif={actif.id} titre={actif.titre} fr={ecranSortie === actif.id ? sortie.aEcouter : undefined} wo={ecranSortie === actif.id ? sortie.aEcouterWo : undefined} /> : undefined} />

@@ -128,6 +128,13 @@
 
 /* === Landing claire « Ciel & Terre » ========================================================= */
 .landing .mapboxgl-ctrl-attrib.mapboxgl-compact { background: rgb(255 255 255 / 0.6); }
+/* Le récit défile chapitre par chapitre : chaque section s'ancre en haut de l'écran.
+   La dernière section, plus haute que l'écran, défile librement ; le pied de page s'ancre par le bas. */
+/* « proximity » et non « mandatory » : l'aimantation n'empêche jamais de lire un texte plus haut que l'écran
+   (petits téléphones, texte agrandi, recherche dans la page) ; coupée quand l'utilisateur réduit les animations. */
+html:has(.landing) { scroll-snap-type: y proximity; }
+@media (prefers-reduced-motion: reduce) { html:has(.landing) { scroll-snap-type: none; } }
+.landing footer { scroll-snap-align: end; }
 
 /* En-tête : une île flottante qui se resserre au défilement. Elle reprend le vert profond du pied de page. */
 .ile {
