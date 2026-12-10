@@ -48,6 +48,12 @@ pas de citation française, pas de pied « Menu : tapez 0 », pas de « J'ai ent
 en engrais gardent « doses indicatives, pas encore validées par l'ISRA ni l'ANCAR ». L'avis sur les données reste envoyé
 une fois, au premier message. [À ARBITRER] : le cahier des charges demandait une ligne de source et de fiabilité par chiffre.
 
+## Accès depuis le site
+
+Lien `https://wa.me/<numéro>?text=<message>` (`app/src/lib/whatsapp.ts`) : carte « Agriculteur, sur WhatsApp » sous les
+deux portes de l'accueil, et bouton vert en tête du dock de la scène agriculteur (« WhatsApp » sur téléphone). Réglé au
+build par `VITE_WHATSAPP_NUMERO` (vide = rien d'affiché) et `VITE_WHATSAPP_MESSAGE` (`start` ; bac à sable : `join <code>`).
+
 ## Données personnelles
 
 - Le numéro ne sert qu'à répondre : jamais journalisé. Mémoire de conversation, débit et statistiques utilisent
