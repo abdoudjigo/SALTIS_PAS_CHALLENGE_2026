@@ -2,7 +2,8 @@
 
 Mise en œuvre du cahier des charges de [docs/outils-ia/prompt-bot-whatsapp.md](../outils-ia/prompt-bot-whatsapp.md).
 Le bot sert le **profil agriculteur seulement**, **à la demande** (il ne parle que quand l'agriculteur écrit, dans la
-fenêtre gratuite de 24 heures), par l'**API WhatsApp Cloud de Meta en direct**.
+fenêtre gratuite de 24 heures), par l'**API WhatsApp Cloud de Meta en direct** ou par **Twilio** (même bot, seule la
+passerelle change ; voir [Twilio](#twilio)).
 
 ## Schéma
 
@@ -34,15 +35,18 @@ conversion audio, mémoire courte, position → département, journal) et `api/r
 | Question directe | Réponse immédiate (langue détectée, wolof par défaut) ; lieu demandé seulement s'il manque (semis, culture, besoins) |
 | « 0 », « menu » | Liste de 9 choix (saison, semis, culture, besoins, alerte, bulletin, lieu, langue, voix) ; un chiffre tapé marche aussi |
 | Nom de département ou position partagée | Lieu mémorisé pour la conversation (position → département le plus proche, puis oubliée) |
-| Note vocale | Transcription wolof ; « J'écoute… » au-delà de 5 s ; lieu mal entendu (« koldaa ») → Oui / Non avant de répondre |
+| Note vocale | Transcription wolof ; lieu mal entendu (« koldaa ») → Oui / Non avant de répondre |
 | Hors périmètre, cas sensible, demande d'un humain | Message fixe « demande prise en compte », question journalisée **sans numéro** |
 | Question non comprise | Reformulation proposée + menu ; la deuxième fois, « demande prise en compte » |
 | Année > 2035 ou < 1981 | Message clair, pas de chiffre |
 | « supprime mes données » | Session et statistiques du numéro effacées |
-| Menu 9 | Réponse vocale wolof en plus du texte (OGG/Opus), arrive après le texte |
+| Menu 9 | Coupe ou remet la réponse vocale (active par défaut) |
 
-Chaque réponse chiffrée porte une ligne « 📎 Source … Fiabilité … » ; les besoins portent « doses indicatives, pas
-encore validées par l'ISRA ni l'ANCAR ». En wolof, les bulletins et questions libres donnent aussi le texte français cité.
+**Réponse courte** (agriculteurs souvent peu lettrés) : l'information seule, en texte, puis la **même réponse en note
+vocale** dans la langue de la conversation (wolof : Adia TTS ou SpeechT5 ; français : Piper). Pas de ligne « Source »,
+pas de citation française, pas de pied « Menu : tapez 0 », pas de « J'ai entendu » ni de « J'écoute ». Seuls les besoins
+en engrais gardent « doses indicatives, pas encore validées par l'ISRA ni l'ANCAR ». L'avis sur les données reste envoyé
+une fois, au premier message. [À ARBITRER] : le cahier des charges demandait une ligne de source et de fiabilité par chiffre.
 
 ## Données personnelles
 
@@ -64,6 +68,37 @@ encore validées par l'ISRA ni l'ANCAR ». En wolof, les bulletins et questions 
 3. Console Meta → WhatsApp → Configuration : URL de rappel `https://<domaine>/api/v1/whatsapp/webhook`, jeton de
    vérification = `WHATSAPP_VERIFY_TOKEN`, s'abonner au champ **messages**.
 4. Envoyer « start » au numéro depuis un téléphone de l'équipe.
+
+## Twilio
+
+Passerelle de remplacement (problèmes de réception avec l'application Meta). Code : `api/whatsapp/twilio.py`, route
+`POST /api/v1/whatsapp/twilio`. Le bot fabrique toujours ses messages au format de Meta ; le client Twilio les traduit.
+
+| Bot | Par Twilio |
+|---|---|
+| Texte | `Body`, coupé en morceaux de 1 600 caractères |
+| Boutons, liste (menu, langue, Oui/Non, cultures) | Texte numéroté `*1.* Wolof` ; la réponse « 1 » ou « wolof » redevient le choix (valable pour le message suivant seulement) |
+| Demande de position | Texte + « 📎 ➜ 📍 » ; la position partagée arrive en `Latitude` / `Longitude` |
+| Note vocale reçue | `MediaUrl0`, téléchargée avec le jeton **uniquement** depuis `api.twilio.com` (pas transmis à la redirection) |
+| Note vocale envoyée | OGG gardé 15 min en mémoire, servi à Twilio par `GET /api/v1/whatsapp/media/<jeton aléatoire>.ogg` |
+| Accusé de lecture | Aucun (Twilio ne l'expose pas) |
+
+Signature : `X-Twilio-Signature` = base64(HMAC-SHA1(Auth Token, URL + paramètres triés)). L'URL doit être **exactement**
+celle saisie dans la console : la renseigner dans `TWILIO_WEBHOOK_URL`.
+
+Mise en service (bac à sable, gratuit avec le crédit d'essai) :
+
+1. Console Twilio → Messaging → Try it out → **Send a WhatsApp message** : chaque téléphone de test envoie
+   `join <code>` au +1 415 523 8886 (une fois ; à refaire après 72 h sans message).
+2. Onglet **Sandbox settings** : « When a message comes in » = `https://<domaine>/api/v1/whatsapp/twilio`, méthode **POST**.
+3. `.env` du serveur : `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM=whatsapp:+14155238886`,
+   `TWILIO_WEBHOOK_URL` (même adresse qu'au point 2), `WHATSAPP_SEL` ; redéployer l'API.
+4. Écrire « start » depuis un téléphone inscrit. En cas de silence : Console → Monitor → Logs → **Errors** (11200 =
+   webhook injoignable, 401 dans nos journaux = URL ou jeton différents).
+
+Hors bac à sable, il faut un expéditeur WhatsApp à soi (numéro Twilio + profil Meta Business validé) : les messages
+sont facturés par Twilio, à décider avant le pilote. Une seule instance de l'API (`--workers 1`) : les choix numérotés et
+les notes vocales à servir sont en mémoire.
 
 ## Charge (500 agriculteurs)
 

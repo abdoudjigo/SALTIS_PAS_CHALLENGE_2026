@@ -82,8 +82,17 @@ class Parametres(BaseSettings):
     whatsapp_access_token: SecretStr = SecretStr("")    # jeton d'accès permanent (utilisateur système Meta Business)
     whatsapp_phone_number_id: str = ""                  # identifiant du numéro dédié (pas le numéro lui-même)
     whatsapp_graph_url: str = "https://graph.facebook.com/v21.0"
+    # Ou bien par Twilio (docs/technique/bot-whatsapp.md, « Twilio ») : actif si les trois premières valeurs sont remplies.
+    # Twilio est prioritaire quand les deux passerelles sont configurées.
+    twilio_account_sid: str = ""                        # « Account SID » (AC…), console Twilio
+    twilio_auth_token: SecretStr = SecretStr("")        # « Auth Token » : envoi, téléchargement des médias, signature reçue
+    twilio_whatsapp_from: str = ""                      # numéro expéditeur, ex. whatsapp:+14155238886 (bac à sable)
+    # Adresse publique exacte du webhook, telle que saisie dans la console Twilio (la signature porte sur elle).
+    # Vide = reconstruite depuis la requête (X-Forwarded-Proto). Sert aussi à l'adresse des notes vocales envoyées.
+    twilio_webhook_url: str = ""
+    twilio_api_url: str = "https://api.twilio.com/2010-04-01"
     # Sel du hachage des numéros (statistiques, mémoire de conversation) : sans lui, un numéro haché se retrouve en
-    # essayant tous les numéros. Vide = le secret de l'application sert de sel.
+    # essayant tous les numéros. Vide = le secret de l'application Meta (ou le jeton Twilio) sert de sel.
     whatsapp_sel: SecretStr = SecretStr("")
     # Journal des questions sans réponse (sans numéro) et statistiques (numéro haché), relus chaque semaine par l'équipe
     whatsapp_journal_dossier: str = "whatsapp"

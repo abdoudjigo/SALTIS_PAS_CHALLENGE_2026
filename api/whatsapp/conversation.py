@@ -65,8 +65,12 @@ class Session:
     lieu_propose: str | None = None
     non_compris: int = 0
     avis_donne: bool = False
-    voix: bool = False
+    voix: bool | None = None  # None : réponse vocale par défaut (public peu lettré) ; menu 9 la coupe ou la remet
     vu: float = field(default_factory=time.monotonic)
+
+
+def voix_active(s: Session) -> bool:
+    return True if s.voix is None else s.voix
 
 
 @dataclass
@@ -84,7 +88,8 @@ class Resultat:
     sorties: list[Sortie]
     fonctionnalite: str | None = None
     compris: bool = True
-    texte_wo: str | None = None  # à dire en note vocale, si l'agriculteur l'a demandé
+    texte_wo: str | None = None  # à dire en note vocale (wolof)
+    texte_fr: str | None = None  # à dire en note vocale (français)
     effacer: bool = False
 
 
@@ -288,7 +293,7 @@ class Conversation:
             s.attente = "langue"
             return Resultat([Boutons("Ban làkk nga bëgg ? / Quelle langue préférez-vous ?", tx.BOUTONS_LANGUE)], "langue")
         if choix == "m9":
-            s.voix = not s.voix
+            s.voix = not voix_active(s)
             return Resultat([Texte((tx.VOIX_OUI if s.voix else tx.VOIX_NON)[lg or WO])], "voix")
         return Resultat([self.menu(lg)], "menu")
 
@@ -342,16 +347,12 @@ class Conversation:
             return Resultat([Texte(tx.REFORMULER[lg]), self.menu(s.langue)], "libre", compris=False)
         s.non_compris = 0
         if r["fonctionnalite"] == "aide":
-            return Resultat([Texte(r["texte_wo"] if lg == WO else r["texte_fr"])], "aide")
+            return Resultat([Texte(r["texte_wo"] if lg == WO else r["texte_fr"])], "aide",
+                            texte_wo=r["texte_wo"], texte_fr=r["texte_fr"])
+        # Réponse courte (public peu lettré) : l'information seule, puis la note vocale. Ni ligne « Source », ni citation
+        # française, ni pied de menu ; seule la mise en garde des doses d'engrais reste (pas encore validées).
         emoji = tx.EMOJIS.get(r["fonctionnalite"], "")
-        if lg == WO:
-            corps = f"{emoji} {r['texte_wo']}".strip()
-            if r["fonctionnalite"] in ("bulletin", "libre"):  # texte de l'ANACIM cité tel quel, en français
-                corps += f"\n\n🇫🇷 {r['texte_fr']}"
-        else:
-            corps = f"{emoji} {r['texte_fr']}".strip()
-        source = ligne_source(r, lg)
-        if source:
-            corps += f"\n\n{source}"
-        corps += f"\n\n{tx.PIED[lg]}"
-        return Resultat([Texte(corps)], r["fonctionnalite"], texte_wo=r["texte_wo"])
+        corps = f"{emoji} {r['texte_wo'] if lg == WO else r['texte_fr']}".strip()
+        if r["fonctionnalite"] == "besoins":
+            corps += f"\n\n{ligne_source(r, lg)}"
+        return Resultat([Texte(corps)], r["fonctionnalite"], texte_wo=r["texte_wo"], texte_fr=r["texte_fr"])

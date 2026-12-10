@@ -98,7 +98,7 @@ def test_question_directe_reponse_immediate_avec_avis_et_source(bot):
     assert all(e["to"] == NUMERO for e in envois)
     texte = _textes(envois)
     assert "IA externe" in envois[0]["text"]["body"]  # information au premier message
-    assert "700 mm" in texte and "🌧️" in texte and "Source" in texte and "tapez 0" in texte
+    assert "700 mm" in texte and "🌧️" in texte and "Source" not in texte and "tapez 0" not in texte  # réponse courte
     assert "IA externe" not in _textes(_ecrire(bot, "Et en 2023 ?"))  # avis donné une fois
 
 

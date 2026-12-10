@@ -15,32 +15,60 @@ import time
 from collections import OrderedDict
 
 from ..erreurs import ErreurApi
-from ..routes.voix import espace_voix, transcrire, voix_wolof
+from ..routes.voix import espace_voix, transcrire, voix_francais, voix_wolof
 from . import audio
 from . import textes as tx
-from .conversation import DUREE_SESSION_S, Conversation, Entrant, Resultat, Session
+from .conversation import (
+    DUREE_SESSION_S,
+    Conversation,
+    Entrant,
+    Resultat,
+    Session,
+    voix_active,
+)
 from .journal import Journal
 from .meta import Audio, ClientMeta, Sortie, Texte, charge_utile
+from .twilio import ClientTwilio
 
 log = logging.getLogger(__name__)
-ATTENTE_AVANT_MESSAGE_S = 5  # transcription plus longue : « J'écoute votre message… »
 SESSIONS_MAX = 20_000
 DEJA_VUS_MAX = 5_000  # Meta renvoie un message tant qu'il n'a pas eu de réponse 200 : on ne le traite qu'une fois
 
 
-def actif(p) -> bool:
+def actif_meta(p) -> bool:
     return all((p.whatsapp_verify_token.get_secret_value(), p.whatsapp_app_secret.get_secret_value(),
                 p.whatsapp_access_token.get_secret_value(), p.whatsapp_phone_number_id))
+
+
+def actif_twilio(p) -> bool:
+    return all((p.twilio_account_sid, p.twilio_auth_token.get_secret_value(), p.twilio_whatsapp_from))
+
+
+def actif(p) -> bool:
+    return actif_twilio(p) or actif_meta(p)
+
+
+def url_medias_twilio(p) -> str:
+    """…/whatsapp/twilio → …/whatsapp/media (adresse publique des notes vocales envoyées)."""
+    return p.twilio_webhook_url.rstrip("/").rsplit("/", 1)[0] + "/media" if p.twilio_webhook_url else ""
+
+
+def client_par_defaut(p):
+    if actif_twilio(p):
+        return ClientTwilio(p.twilio_api_url, p.twilio_account_sid, p.twilio_auth_token.get_secret_value(),
+                            p.twilio_whatsapp_from, url_medias_twilio(p))
+    return ClientMeta(p.whatsapp_graph_url, p.whatsapp_access_token.get_secret_value(), p.whatsapp_phone_number_id)
 
 
 class Bot:
     def __init__(self, app, client: ClientMeta | None = None, journal: Journal | None = None):
         p = app.state.parametres
         self.app = app
-        self.client = client or ClientMeta(p.whatsapp_graph_url, p.whatsapp_access_token.get_secret_value(), p.whatsapp_phone_number_id)
+        self.client = client or client_par_defaut(p)
         self.journal = journal or Journal(p.whatsapp_journal_dossier, p.whatsapp_conservation_jours)
         self.conversation = Conversation(app, self.journal)
-        self._sel = (p.whatsapp_sel.get_secret_value() or p.whatsapp_app_secret.get_secret_value()).encode()
+        self._sel = (p.whatsapp_sel.get_secret_value() or p.whatsapp_app_secret.get_secret_value()
+                     or p.twilio_auth_token.get_secret_value()).encode()
         self._sessions: OrderedDict[str, Session] = OrderedDict()
         self._verrous: dict[str, asyncio.Lock] = {}
         self._deja_vus: OrderedDict[str, None] = OrderedDict()
@@ -75,6 +103,13 @@ class Bot:
                     except Exception:
                         log.exception("Message WhatsApp non traité (type %s)", message.get("type"))
 
+    async def recevoir_message(self, m: dict) -> None:
+        """Un message déjà au format de Meta (passerelle Twilio : traduit par ClientTwilio.message)."""
+        try:
+            await self._message(m)
+        except Exception:
+            log.exception("Message WhatsApp non traité (type %s)", m.get("type"))
+
     async def _message(self, m: dict) -> None:
         mid, numero = m.get("id"), m.get("from")
         if not mid or not numero or mid in self._deja_vus:
@@ -102,12 +137,13 @@ class Bot:
                 self.journal.effacer(cle)
             else:
                 self.journal.statistique(cle, "audio" if entrant.transcrit else entrant.type, r.fonctionnalite, r.compris, s.langue)
-            if entrant.transcrit and r.sorties and isinstance(r.sorties[-1], Texte):
-                r.sorties[-1].corps = tx.ENTENDU[s.langue or tx.WO].format(entrant.texte) + "\n\n" + r.sorties[-1].corps
             for sortie in r.sorties:
                 await self.envoyer(numero, sortie)
-            if s.voix and r.texte_wo and not r.effacer:
-                await self._dire(numero, r.texte_wo)
+            if voix_active(s) and not r.effacer:
+                if s.langue == tx.FR and r.texte_fr:
+                    await self._dire(numero, r.texte_fr, tx.FR)
+                elif s.langue != tx.FR and r.texte_wo:
+                    await self._dire(numero, r.texte_wo, tx.WO)
 
     async def envoyer(self, numero: str, sortie: Sortie) -> None:
         await asyncio.to_thread(self.client.envoyer, charge_utile(numero, sortie))
@@ -154,12 +190,8 @@ class Bot:
         except audio.AudioIllisible:
             await dire(tx.AUDIO_ILLISIBLE)
             return None
-        tache = asyncio.create_task(transcrire(self.app, espace_voix(self.app), wav, ".wav"))
-        fini, _ = await asyncio.wait({tache}, timeout=ATTENTE_AVANT_MESSAGE_S)
-        if not fini:
-            await dire(tx.ECOUTE)
-        try:
-            texte = (await tache).strip()
+        try:  # pas de « J'écoute… » : la réponse et sa note vocale suffisent
+            texte = (await transcrire(self.app, espace_voix(self.app), wav, ".wav")).strip()
         except ErreurApi as exc:
             await dire({"audio_illisible": tx.AUDIO_ILLISIBLE, "voix_occupee": tx.VOIX_OCCUPEE}.get(exc.code, tx.VOIX_INDISPONIBLE))
             return None
@@ -168,13 +200,17 @@ class Bot:
             return None
         return texte
 
-    async def _dire(self, numero: str, texte_wo: str) -> None:
-        """Réponse vocale en wolof (option du menu), toujours après le texte. Échec : le texte suffit, rien n'est envoyé."""
+    async def _dire(self, numero: str, texte: str, langue: str = tx.WO) -> None:
+        """Réponse vocale (par défaut, menu 9 pour la couper) dans la langue de la conversation, toujours après le texte.
+        Échec : le texte suffit, rien n'est envoyé."""
         if not audio.disponible():
             return
         try:
-            b64 = await voix_wolof(self.app, texte_wo[:700])
-            ogg = await asyncio.to_thread(audio.vers_ogg, base64.b64decode(b64))
+            if langue == tx.FR:
+                son = await voix_francais(self.app, texte[:700])
+            else:
+                son = base64.b64decode(await voix_wolof(self.app, texte[:700]))
+            ogg = await asyncio.to_thread(audio.vers_ogg, son)
         except (ErreurApi, audio.AudioIllisible, ValueError) as exc:
             log.info("Réponse vocale WhatsApp non produite : %s", getattr(exc, "code", type(exc).__name__))
             return

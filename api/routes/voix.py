@@ -328,12 +328,26 @@ def _francais_par_service(url: str, delai_s: float):
           summary="Dire une phrase en français (guides vocaux, Piper)")
 async def parler_francais(request: Request, texte: Annotated[str, Query(min_length=1, max_length=TEXTE_FR_MAX)]):
     """Une phrase française dite par Piper (modèle neuronal, serveur), en WAV. 503 : le front lit avec la voix du navigateur."""
-    fichier = CACHE_VOIX / f"fr-{tts_fr.MODELE}-{hashlib.sha256(texte.encode()).hexdigest()[:32]}.wav"
+    fichier = _fichier_fr(texte)
     if fichier.exists():
         fichier.touch()
         return Response(fichier.read_bytes(), media_type="audio/wav", headers=ENTETES_FR)
     limiter(request, "voix_francais")
-    p = request.app.state.parametres
+    return Response(await voix_francais(request.app, texte), media_type="audio/wav", headers=ENTETES_FR)
+
+
+def _fichier_fr(texte: str) -> Path:
+    return CACHE_VOIX / f"fr-{tts_fr.MODELE}-{hashlib.sha256(texte.encode()).hexdigest()[:32]}.wav"
+
+
+async def voix_francais(app, texte: str) -> bytes:
+    """Voix française (WAV) d'un texte : rejouée depuis le disque si déjà produite, sinon produite par Piper.
+    Utilisable hors d'une requête HTTP (bot WhatsApp). Lève ErreurApi 503."""
+    fichier = _fichier_fr(texte)
+    if fichier.exists():
+        fichier.touch()
+        return fichier.read_bytes()
+    p = app.state.parametres
     if p.voix_service_url:  # production : service « voix », conteneur à part
         produire = _francais_par_service(p.voix_service_url, min(p.voix_service_delai_s, 15))
     elif tts_fr.disponible():  # développement : Piper dans l'API
@@ -346,4 +360,4 @@ async def parler_francais(request: Request, texte: Annotated[str, Query(min_leng
         raise ErreurApi(503, "voix_indisponible", "La voix française n'a pas pu être produite.")
     if p.voix_cache_max_fichiers > 0:
         await asyncio.to_thread(_garder_fr, fichier, audio, p.voix_cache_max_fichiers)
-    return Response(audio, media_type="audio/wav", headers=ENTETES_FR)
+    return audio

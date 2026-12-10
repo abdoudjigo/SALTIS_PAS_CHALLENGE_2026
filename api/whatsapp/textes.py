@@ -45,7 +45,7 @@ MENU = {
          ("m6", "📰 Bulletin ANACIM", "Le dernier bulletin agrométéo"),
          ("m7", "📍 Changer de lieu", "Votre département"),
          ("m8", "🗣️ Wolof / Français", "Langue des réponses"),
-         ("m9", "🔊 Réponse vocale", "Réponse parlée en wolof (oui / non)")],
+         ("m9", "🔊 Réponse vocale", "Réponse parlée (oui / non)")],
     WO: [("m1", "🌧️ Nawet bi", "Taw bi ñu xaar"),
          ("m2", "🌱 Kañ laa wara ji", "Jamono ji gën ci benn tool"),
          ("m3", "🌾 Ban tool", "Tool yi gën ak ngóob mi ñu xaar"),
@@ -124,7 +124,7 @@ EFFACE = {
 }
 
 VOIX_OUI = {
-    FR: "🔊 Réponse vocale activée : je joins une note vocale en wolof à mes réponses. Elle peut arriver une minute après "
+    FR: "🔊 Réponse vocale activée : je joins une note vocale à mes réponses. Elle peut arriver une minute après "
         "le texte et consomme plus de données. Menu 9 pour l'arrêter.",
     WO: "🔊 Dinaa la yónnee tontu bu ñuy wax ci wolof. Mën na yàgg ba benn simili te dafay lekk xaalis bu internet bi. "
         "Menu 9 ngir taxawal ko.",
@@ -132,7 +132,6 @@ VOIX_OUI = {
 VOIX_NON = {FR: "🔇 Réponse vocale arrêtée : texte seulement.", WO: "🔇 Taxawal naa baat bi : bind rekk."}
 
 # Notes vocales
-ECOUTE = {FR: "🎙️ J'écoute votre message…", WO: "🎙️ Maa ngi déglu sa kàddu…"}
 RIEN_ENTENDU = {
     FR: "🎙️ Je n'ai rien entendu. Parlez près du téléphone, ou écrivez votre question.",
     WO: "🎙️ Dégguma dara. Waxal ci wetu telefon bi, walla bindal sa laaj.",
@@ -149,7 +148,6 @@ VOIX_INDISPONIBLE = {
     FR: "🎙️ Les notes vocales ne sont pas disponibles pour le moment. Écrivez votre question.",
     WO: "🎙️ Mënuma déglu kàddu yi léegi. Bindal sa laaj.",
 }
-ENTENDU = {FR: "🎙️ J'ai entendu : « {} »", WO: "🎙️ Dégg naa : « {} »"}
 
 TYPE_NON_GERE = {
     FR: "Je comprends le texte, les notes vocales et la position partagée. Écrivez votre question, ou tapez 0 pour le menu.",
