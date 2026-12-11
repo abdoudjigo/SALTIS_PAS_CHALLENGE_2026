@@ -66,6 +66,9 @@ function prechargerLesPolices(): Plugin {
 // page HTML par adresse (a-propos.html, methode.html…, 404.html), copie de index.html avec son titre, sa
 // description, ses balises de partage et son adresse canonique. Le contenu reste rendu par React dans le navigateur.
 // Valeurs : src/lib/pages.ts. Service : deploy/Caddyfile (et cleanUrls de vercel.json).
+// Bibliothèques de l'export PDF, par nom de morceau produit (voir codeSplitting plus bas)
+const LIBS_PDF = ['jspdf', 'html2canvas', 'canvg', 'purify']
+
 const TOUTES_LES_PAGES: InfosPage[] = [ACCUEIL, ...Object.values(PAGES)]
 
 const echapper = (t: string) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
@@ -92,6 +95,9 @@ function avecLesBalisesDe(html: string, page: InfosPage, urlSite: string) {
   ]) h = appliquer(h)
   // Adresse de la page (partage) et adresse canonique : seulement avec l'adresse publique du site
   h = h.replace(/\s*<meta property="og:url"[^>]*>/g, '').replace(/\s*<link rel="canonical"[^>]*>/g, '')
+  // Contours de la carte (~80 Ko compressés) : préchargés pour l'accueil et la scène (« / ») seulement ; les autres
+  // pages n'ont pas de carte Mapbox et ne doivent pas les télécharger
+  if (page.chemin !== '/') h = h.replace(/\s*<link rel="preload" href="\/geo\/[^"]*"[^>]*>/g, '')
   if (urlSite && page.indexable !== false) {
     const url = echapper(`${urlSite}${page.chemin}`)
     h = h.replace('</head>', `  <meta property="og:url" content="${url}" />\n    <link rel="canonical" href="${url}" />\n  </head>`)
@@ -207,7 +213,14 @@ export default defineConfig(({ mode }) => {
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
           // Mapbox (~1,7 Mo) n'est pas préchargé : connexions faibles. Il est mis en cache à la première ouverture de la carte.
           // Polices : seuls les jeux latins (français, wolof) sont préchargés
-          globIgnores: ['**/mapbox-*.js', '**/mapbox-*.css', '**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2'],
+          // Export PDF (jsPDF ~130 Ko compressés, et html2canvas, canvg, DOMPurify qu'il charge à la demande) : rare, hors du
+          // préchargement aussi (~240 Ko compressés de moins à la première visite), mis en cache au premier export
+          globIgnores: [
+            '**/mapbox-*.js',
+            '**/mapbox-*.css',
+            '**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2',
+            ...LIBS_PDF.map((nom) => `**/${nom}-*.js`),
+          ],
           navigateFallback: '/index.html',
           // Ces deux fichiers sont de vrais fichiers, pas des pages de l'application
           navigateFallbackDenylist: [/^\/sitemap\.xml$/, /^\/robots\.txt$/],
@@ -222,6 +235,12 @@ export default defineConfig(({ mode }) => {
               urlPattern: ({ url }) => /\/assets\/mapbox-.*\.(js|css)$/.test(url.pathname),
               handler: 'CacheFirst',
               options: { cacheName: 'mapbox-lib', expiration: { maxEntries: 6 } },
+            },
+            {
+              // Noms de fichiers à empreinte : jamais modifiés, servis du cache dès le premier export
+              urlPattern: new RegExp(`/assets/(${LIBS_PDF.map(echapper).join('|')})-[\\w-]+\\.js$`),
+              handler: 'CacheFirst',
+              options: { cacheName: 'export-pdf', expiration: { maxEntries: 8 } },
             },
             {
               // Données de l'API (GET) : réseau d'abord, cache si hors ligne ou au-delà de 6 s (terrain, connexion faible)
@@ -252,9 +271,18 @@ export default defineConfig(({ mode }) => {
           // en dépend), et chaque page préchargeait alors les graphiques (108 Ko compressés)
           codeSplitting: {
             groups: [
+              // Petite fonction de Vite qui charge les morceaux à la demande : à part, sinon un groupe ci-dessous
+              // (jspdf) l'avalait et la page d'accueil préchargeait tout jsPDF (+124 Ko compressés)
+              { name: 'preload-helper', test: /vite[\\/]preload-helper/, priority: 40 },
               { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|scheduler|clsx)[\\/]/, priority: 30 },
               { name: 'mapbox', test: /mapbox-gl|react-map-gl/, priority: 20 },
               { name: 'charts', test: /recharts|d3-/, priority: 10 },
+              // Export PDF : des noms fixes, pour les tenir hors du cache préchargé (LIBS_PDF). Chacun reste chargé à la
+              // demande, séparément (html2canvas et canvg ne servent qu'à certains exports)
+              { name: 'jspdf', test: /node_modules[\\/](jspdf|fflate|fast-png|iobuffer|pako)[\\/]/, priority: 5 },
+              { name: 'html2canvas', test: /node_modules[\\/](html2canvas|css-line-break|text-segmentation|utrie|base64-arraybuffer)[\\/]/, priority: 5 },
+              { name: 'canvg', test: /node_modules[\\/](canvg|stackblur-canvas|svg-pathdata|rgbcolor|core-js|raf|performance-now|@babel[\\/]runtime)[\\/]/, priority: 5 },
+              { name: 'purify', test: /node_modules[\\/]dompurify[\\/]/, priority: 5 },
             ],
           },
         },

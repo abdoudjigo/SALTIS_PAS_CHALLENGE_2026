@@ -17,6 +17,8 @@ interface ImportMetaEnv {
   readonly VITE_LIEN_FACEBOOK?: string
   readonly VITE_LIEN_X?: string
   readonly VITE_LIEN_YOUTUBE?: string
+  readonly VITE_WHATSAPP_NUMERO?: string
+  readonly VITE_WHATSAPP_MESSAGE?: string
 }
 
 /** Adresse de contact codée au build (vite.config.ts), décodée par src/lib/contact.ts */

@@ -29,6 +29,7 @@ import { BandeauAccueil } from '../scene/voix/BandeauAccueil'
 import { GuideOng, GuidesAgri } from '../scene/voix/GuideOng'
 import { codeCulture } from '../observatoire/outils'
 import { AssistantFlottant } from '../scene/voix/Assistant'
+import { lienWhatsapp } from '../lib/whatsapp'
 import type { ReponseAssistant } from '../types/assistant'
 
 // La carte (Mapbox, ~500 Ko compressés) se télécharge dès l'ouverture de la scène, en même temps que les
@@ -331,7 +332,8 @@ export default function Scene() {
       <BandeauAccueil profil={profilAccueil} resume={null}
         className="absolute inset-x-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+7.25rem)] z-40 md:inset-x-auto md:z-30 md:top-24 md:left-24 md:w-[min(32rem,calc(100vw-336px-10rem))]" />
 
-      <Dock fonctionnalites={liste} actif={actif.id} onChoisir={ouvrir} reponse={aJour ? sortie.resume : undefined}
+      <Dock fonctionnalites={liste} actif={actif.id} onChoisir={ouvrir} reponse={sortie.resume}
+        lienWhatsapp={profilAccueil === 'agriculteur' ? lienWhatsapp() : undefined}
         lienDonnees={profilAccueil !== 'organisation' ? undefined : `/observatoire?${new URLSearchParams({ zone: selection ?? 'SEN', ...(culture ? { culture: codeCulture(culture) } : {}) })}`}
         guide={profilAccueil === 'organisation' && large ? <GuideOng actif={actif.id} titre={actif.titre} resume={ecranSortie === actif.id ? sortie.aEcouter : undefined} /> : undefined}
         avantDock={profilAccueil === 'agriculteur' && large ? <GuidesAgri actif={actif.id} titre={actif.titre} fr={ecranSortie === actif.id ? sortie.aEcouter : undefined} wo={ecranSortie === actif.id ? sortie.aEcouterWo : undefined} /> : undefined} />

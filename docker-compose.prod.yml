@@ -24,6 +24,9 @@ services:
         VITE_UMAMI_ID: ${UMAMI_WEBSITE_ID:-}
         # Adresse publique du site, pour les aperçus de partage (Open Graph)
         VITE_URL_SITE: https://${DOMAINE:?DOMAINE manquant dans .env}
+        # Bot WhatsApp de l'agriculteur : numéro en chiffres avec l'indicatif (vide = aucun bouton WhatsApp sur le site)
+        VITE_WHATSAPP_NUMERO: ${VITE_WHATSAPP_NUMERO:-}
+        VITE_WHATSAPP_MESSAGE: ${VITE_WHATSAPP_MESSAGE:-start}
     environment:
       # Obligatoire : sans nom de domaine, pas de certificat, donc pas de HTTPS (deploy/README.md)
       DOMAINE: ${DOMAINE:?DOMAINE manquant dans .env - un nom de domaine est obligatoire, le site est servi en HTTPS seulement}
